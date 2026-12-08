@@ -22,12 +22,15 @@
 //   under: true              fill only land nobody else holds instead of cutting into it
 //   eraseFrom: [names]       only cut the shape out of those territories and add nothing (Crimea out
 //                            of Ukraine once Russia holds it)
+//   sea: true                (draw) don't keep the outline to land: with eraseFrom, to cut away
+//                            everything inside it, coastal slivers included
 // Add `parts: [west, south, east, north]` (degrees) to rename, drop or re-member only the pieces
 // of the shape whose centre lies in that box, and leave the rest alone: Algeria left inside
 // France's shape after 1962, a colony drawn as part of its neighbour.
 // Fixes run in order, so a later fix sees the names an earlier one gave.
 
 // The fixes themselves are in scripts/history-fixes/, one file per era, applied oldest first.
+// civil-wars.mjs is applied later, once the changes have their months (see LATE_FIXES).
 
 import fs from 'fs'
 import { geoArea, geoBounds, geoCentroid } from 'd3-geo'
@@ -42,8 +45,11 @@ import restores from './history-fixes/restores.mjs'
 import bordersEurope from './history-fixes/borders-europe.mjs'
 import bordersAmericas from './history-fixes/borders-americas.mjs'
 import bordersAsiaAfrica from './history-fixes/borders-asia-africa.mjs'
+import civilWars from './history-fixes/civil-wars.mjs'
 
 export const FIXES = [...era1, ...era2, ...era3, ...era4, ...era5, ...restores, ...bordersEurope, ...bordersAmericas, ...bordersAsiaAfrica]
+// Applied in a second pass, after the border changes are dated to the month, so their dates are exact.
+export const LATE_FIXES = [...civilWars]
 
 const P = (f) => f.properties
 
@@ -87,9 +93,37 @@ async function mapshape(cmd, layers) {
   // and of d3; fed back into mapshaper it reads as holes. Turn every ring back.
   for (const f of features) {
     const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates
-    f.geometry = { type: 'MultiPolygon', coordinates: polys.map(upright) }
+    f.geometry = { type: 'MultiPolygon', coordinates: nestHoles(polys).map(upright) }
   }
   return features
+}
+
+// When several rows with the same outline are cut in one go (a state's rows for successive years),
+// mapshaper can hand an enclave's hole back as a polygon of its own, lying inside the shape it was
+// cut from: the enclave would then be drawn twice. Such a polygon is put back as a hole.
+const ringArea = (r) => r.reduce((t, [x, y], i) => t + x * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * y, 0) / 2
+function inRing([x, y], r) {
+  let inside = false
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, yi] = r[i]
+    const [xj, yj] = r[j]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
+function nestHoles(polys) {
+  if (polys.length < 2) return polys
+  const out = polys.map((rings) => [...rings]).sort((a, b) => Math.abs(ringArea(b[0])) - Math.abs(ringArea(a[0])))
+  for (let i = out.length - 1; i > 0; i--) {
+    const [ring, ...holes] = out[i]
+    if (holes.length) continue
+    // Every corner inside a bigger polygon's outline (and not in one of its holes: that is an island in a lake).
+    const host = out.slice(0, i).find((big) => ring.every((pt) => inRing(pt, big[0])) && !big.slice(1).some((h) => inRing(ring[0], h)))
+    if (!host) continue
+    host.push(Math.sign(ringArea(ring)) === Math.sign(ringArea(host[0])) ? [...ring].reverse() : ring)
+    out.splice(i, 1)
+  }
+  return out
 }
 
 let land = null
@@ -120,7 +154,8 @@ async function newShape(features, [name, , , act]) {
     // A hand-drawn outline ([lon, lat] corners), kept to land.
     const ring = [...act.draw, act.draw[0]]
     const outline = shapeFeature({ type: 'Polygon', coordinates: [geoArea({ type: 'Polygon', coordinates: [ring] }) > 2 * Math.PI ? ring : [...ring].reverse()] })
-    const clipped = await mapshape('-i a.json -clip b.json', { 'a.json': FC([outline]), 'b.json': await landShape() })
+    // (With `sea: true` the outline is used as drawn: for cutting, where the shapes' own coasts matter.)
+    const clipped = act.sea ? [outline] : await mapshape('-i a.json -clip b.json', { 'a.json': FC([outline]), 'b.json': await landShape() })
     if (!clipped.length) return null
     geometry = multi(clipped)
   }

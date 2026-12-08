@@ -38,6 +38,7 @@ const SKIP = new Set([
 // Dates OHM has wrong or only to the year: [name or OHM relation ID, field, date]. An empty date
 // means none (no end date: still exists).
 const DATES = [
+  ['Yemen', 'start_date', '1990-05-22'], // unified in 1990; OHM's row starts mid-2000, leaving a blank half-year
   ['Transitional Islamic State of Afghanistan', 'start_date', '2001-12-22'], // the interim government took over in December 2001
   // OHM ends these British territories in 2002 (when they became "overseas territories") with no
   // successor; they never stopped being British.

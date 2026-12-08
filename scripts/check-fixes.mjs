@@ -11,7 +11,9 @@
 import fs from 'fs'
 import path from 'path'
 import { geoArea, geoCentroid, geoContains } from 'd3-geo'
-import { FIXES, applyFixes } from './history-fixes.mjs'
+import { FIXES, LATE_FIXES, applyFixes } from './history-fixes.mjs'
+import { dateChanges } from './month-dates.mjs'
+import MONTH_EVENTS from './history-fixes/months.mjs'
 import { RENAMES } from './build-cliopatria-renames.mjs'
 
 const args = process.argv.slice(2)
@@ -26,7 +28,12 @@ for (const f of feats) {
   const fix = RENAMES.find(([n, y]) => f.properties.Name === n && f.properties.FromYear >= y)
   if (fix) f.properties.Name = fix[2]
 }
-const out = await applyFixes(feats, [...FIXES, ...draft])
+// As in the build: the fixes, then the months, then the fixes that need them. (Without the OHM
+// dates file only the hand-written events are dated.) Questions are still asked by year.
+const ohmFile = 'data-src/ohm-dates.json'
+const ohm = fs.existsSync(ohmFile) ? JSON.parse(fs.readFileSync(ohmFile)) : {}
+const dated = dateChanges(await applyFixes(feats, [...FIXES, ...draft]), MONTH_EVENTS, ohm, () => {})
+const out = await applyFixes(dated, LATE_FIXES)
 const alive = (y) => out.filter((f) => f.properties.FromYear <= y && y <= f.properties.ToYear)
 const K = 40589641 / 1000
 const upright = (c) => { const q = { type: 'Polygon', coordinates: c }; return geoArea(q) > 2 * Math.PI ? { type: 'Polygon', coordinates: c.map((r) => [...r].reverse()) } : q }

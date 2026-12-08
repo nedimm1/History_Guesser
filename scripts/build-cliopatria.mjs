@@ -22,7 +22,7 @@ import fs from 'fs'
 import { execFileSync } from 'child_process'
 import mapshaper from 'mapshaper'
 import { MIN_YEAR, MAX_YEAR, OHM_FROM, chunks } from '../src/chunks.js'
-import { FIXES, applyFixes } from './history-fixes.mjs'
+import { FIXES, LATE_FIXES, applyFixes } from './history-fixes.mjs'
 import { RENAMES } from './build-cliopatria-renames.mjs'
 import { dateChanges, ohmDates } from './month-dates.mjs'
 import MONTH_EVENTS from './history-fixes/months.mjs'
@@ -61,6 +61,7 @@ for (const f of territories.features) {
 territories.features = await applyFixes(territories.features, FIXES)
 const ohm = await ohmDates(`${SRC_DIR}/ohm-dates.json`, 'https://overpass-api.openhistoricalmap.org/api/interpreter')
 territories.features = dateChanges(territories.features, MONTH_EVENTS, ohm)
+territories.features = await applyFixes(territories.features, LATE_FIXES)
 fs.writeFileSync(base, JSON.stringify(territories))
 
 const list = chunks()

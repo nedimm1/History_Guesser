@@ -104,6 +104,16 @@ export const NAME_FLAGS = [
   // Territories whose Wikidata ID in the border data is another country's, or that a broad
   // pattern further down would catch wrongly.
   [/^Federal Republic of Yugoslavia$/, [[1992, 2002, 'Flag of Serbia and Montenegro (1992–2006).svg']]],
+  // Russian Civil War: the Reds' flag only dates from 1918; the Whites kept the tricolour.
+  [/^Soviet Russia$/, [[1917, 1917, null]]],
+  [/^White movement$|^Russian State$|^South Russia$/, [[1918, 1920, 'Flag of Russia.svg']]],
+  // Yugoslav wars.
+  [/^Republika Srpska$/, [[1992, 1995, 'Flag of Republika Srpska.svg']]],
+  [/^Republic of Serbian Krajina$/, [[1991, 1995, 'Flag of Serbian Krajina (1991).svg']]],
+  [/^Herzeg-Bosnia$/, [[1992, 1995, 'Flag of the Croatian Republic of Herzeg-Bosnia.svg']]],
+  // Before the broad /Yugoslav/ pattern below: Yugoslavia's flag flew until April 1992, and never over independent Macedonia.
+  [/^Socialist Federal Republic of Yugoslavia$/, [[1946, 1992, 'Flag of Yugoslavia (1946-1992).svg']]],
+  [/^Former Yugoslav Republic of Macedonia$/, [[1991, 1991, null]]],
   [/^Russian-occupied Ukraine$|People's Republic$/, [[2014, 2024, null]]], // occupation and Russian proxy states: no flag
   [/^Western Sahara$/, [[2000, 2024, null]]], // disputed: neither Morocco's nor the Sahrawi Republic's flag
   [/^Republic of Artsakh$/, [[1992, 2023, 'Flag of Artsakh.svg']]],

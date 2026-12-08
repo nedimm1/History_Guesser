@@ -12,6 +12,8 @@ const POWERS = [
   ['United States', /^United States of America$/],
   ['United Kingdom', /\bBritish\b|\bBritain\b|\bEngland\b|\bEnglish\b|United Kingdom of Great Britain|Commonwealth of Nations/],
   ['France', /\bFrench\b|\bFrance\b|Bourbon Kingdom|Vichy/],
+  // Franco's side of the civil war of 1936–39, so it doesn't share the Republic's colour.
+  ['Spanish Nationalists', /^Spanish Nationalists$/],
   ['Spain', /\bSpanish\b|\bSpain\b|\bCastile\b/],
   ['Portugal', /\bPortug/],
   ['Netherlands', /\bDutch\b|\bNetherland|\bBatavian\b/],
@@ -21,6 +23,8 @@ const POWERS = [
   ['Italy', /\bItaly\b|\bItalian\b/],
   ['Denmark', /\bDanish\b|\bDenmark\b/],
   ['Sweden', /\bSwed/],
+  // The Whites of the Russian Civil War, so they don't share Soviet Russia's colour.
+  ['White movement', /^White movement$|^Russian State$|^South Russia$/],
   ['Russia', /\bRussia|\bSoviet\b|\bMuscov/],
   ['Japan', /\bJapan\b|\bTokugawa\b/],
   ['Ottoman Empire', /\bOttoman\b/],

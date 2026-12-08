@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import polylabel from 'polylabel'
 import { geoArea, geoContains, geoMercator, geoPath, geoGraticule10 } from 'd3-geo'
 import { feature, mesh } from 'topojson-client'
+import { parentsOf, shade } from './breakaways'
 import land50 from 'world-atlas/land-50m.json'
 import { ownerOf, assignColors, displayName } from './owners'
 import { chunkStart, FLAGS_FROM } from './chunks'
@@ -193,11 +194,18 @@ async function loadMap(year, month) {
           ),
         }
         const features = feature(topo, alive).features.map(fixWinding)
+        // Breakaway regions (src/breakaways.js) and the country each is drawn inside.
+        const neighbours = nearbyTerritories(features)
+        const parents = parentsOf(alive.geometries.map((g) => (g.properties.Name || '').trim()), neighbours)
+        const index = new Map(alive.geometries.map((g, i) => [g, i]))
+        const country = (g) => (parents[index.get(g)] >= 0 ? parents[index.get(g)] : index.get(g))
         return {
           features,
-          neighbours: nearbyTerritories(features),
+          parents,
+          neighbours,
           // Only lines shared by two territories: the shores come from the real coastline instead.
-          borders: mesh(topo, alive, (a, b) => a !== b),
+          // Not between a breakaway region and its own country: that line is the region's dotted outline.
+          borders: mesh(topo, alive, (a, b) => a !== b && country(a) !== country(b)),
         }
       }),
     )
@@ -296,7 +304,9 @@ export default function MapView({ year, month, region, bbox }) {
       [Math.max(0, bounds[0][0]), Math.max(0, bounds[0][1])],
       [Math.min(W, bounds[1][0]), Math.min(H, bounds[1][1])],
     ]
-    const colors = assignColors(features.map((f) => ownerOf(f.properties)), data.neighbours)
+    // A breakaway region takes its country's colour, a shade darker.
+    const parents = data.parents
+    const colors = assignColors(features.map((f, i) => ownerOf(features[parents[i] >= 0 ? parents[i] : i].properties)), data.neighbours)
     return features.map((f, i) => {
       const name = (f.properties.Name || '').trim()
       const inRegion = (pt) => {
@@ -308,8 +318,9 @@ export default function MapView({ year, month, region, bbox }) {
         name,
         label: displayName(name),
         d: path(f),
-        fill: colors[i],
-        flag: flagOf(flags, name, year),
+        fill: parents[i] >= 0 ? shade(colors[i]) : colors[i],
+        within: parents[i] >= 0 ? (features[parents[i]].properties.Name || '').trim() : null,
+        flag: parents[i] >= 0 ? null : flagOf(flags, name, year),
         // The check that the point is really inside f catches shapes that wrap across the date line.
         anchors: labelPoints(f, proj, frame).filter((a) => inRegion(a.point) && geoContains(f, proj.invert(a.point))),
       }
@@ -336,7 +347,7 @@ export default function MapView({ year, month, region, bbox }) {
   // current zoom wait until you zoom in; hovering always shows the name.
   const labels = useMemo(() => {
     const candidates = shapes
-      .flatMap((s) => s.anchors.map((a, j) => ({ key: `${s.id}-${j}`, text: s.label, flag: s.flag, ...a })))
+      .flatMap((s) => s.anchors.map((a, j) => ({ key: `${s.id}-${j}`, text: s.label, flag: s.flag, within: s.within, ...a })))
       .sort((a, b) => b.area - a.area)
     const placed = []
     const byText = new Map() // where each name is already shown, so repeats stay well apart
@@ -472,6 +483,9 @@ export default function MapView({ year, month, region, bbox }) {
               onPointerLeave={() => setHover((h) => (h === s.id ? null : h))}
             />
           ))}
+          {shapes.filter((s) => s.within).map((s) => (
+            <path key={`d${s.id}`} d={s.d} className="breakaway" />
+          ))}
           {data && <path d={path(data.borders)} className="borders" />}
           </g>
           <path d={landPath} className="coast" />
@@ -491,7 +505,7 @@ export default function MapView({ year, month, region, bbox }) {
                   <rect x={s.flagBox.x} y={s.flagBox.y} width={s.flagBox.w} height={s.flagBox.h} className="flag-edge" />
                 </>
               )}
-              <text x={s.textX} y={s.point[1]} className="label" style={{ fontSize: s.size, strokeWidth: s.size * 0.22 }}>
+              <text x={s.textX} y={s.point[1]} className={s.within ? 'label within' : 'label'} style={{ fontSize: s.size, strokeWidth: s.size * 0.22 }}>
                 {s.text}
               </text>
             </g>
@@ -504,6 +518,7 @@ export default function MapView({ year, month, region, bbox }) {
         <div className="tooltip">
           {shapes[hover].flag && <img src={shapes[hover].flag.href} alt="" className="tooltip-flag" />}
           {shapes[hover].name}
+          {shapes[hover].within && <span className="tooltip-note"> · disputed, drawn within {shapes[hover].within}</span>}
         </div>
       )}
       <div className="map-controls">
