@@ -32,7 +32,7 @@ for (const f of feats) {
 // dates file only the hand-written events are dated.) Questions are still asked by year.
 const ohmFile = 'data-src/ohm-dates.json'
 const ohm = fs.existsSync(ohmFile) ? JSON.parse(fs.readFileSync(ohmFile)) : {}
-const dated = dateChanges(await applyFixes(feats, [...FIXES, ...draft]), MONTH_EVENTS, ohm, () => {})
+const dated = await dateChanges(await applyFixes(feats, [...FIXES, ...draft]), MONTH_EVENTS, ohm, () => {})
 const out = await applyFixes(dated, LATE_FIXES)
 const alive = (y) => out.filter((f) => f.properties.FromYear <= y && y <= f.properties.ToYear)
 const K = 40589641 / 1000

@@ -124,12 +124,14 @@ export default [
   ['1938-10', [12, 49, 18, 51], 'Sudetenland to Germany'],
   ['1939-03', [12.5, 48.5, 22, 51], 'Germany takes Bohemia and Moravia; Slovakia'],
   ['1939-04', [19, 39.5, 21, 42.6], 'Albania invaded by Italy'],
-  ['1939-09', [15, 49, 30, 55], 'Poland divided'],
-  ['1940-03', [27, 60, 33, 64], 'Karelia to the Soviet Union (end of the Winter War)'],
-  ['1940-06', [-5, 42, 8, 51], 'France falls'],
-  ['1940-06', [26.5, 45.5, 30, 48.5], 'Bessarabia to the Soviet Union'],
-  ['1940-08', [21, 54, 28, 59.6], 'Baltic states annexed by the Soviet Union'],
-  ['1941-04', [14, 40, 23, 46], 'Yugoslavia and Greece invaded'],
+  // The source's 1940 rows are Europe after the fall of France (Germany from Norway to the
+  // Pyrenees, the Soviet Union with eastern Poland, the Baltic states and Bessarabia), and its 1941
+  // rows Europe after the Balkan campaign. So the 1940 rows start with France's fall, the 1941 ones
+  // with the invasion of Yugoslavia and Greece; Poland's partition in between (September 1939) is
+  // drawn by scripts/history-fixes/world-war-2.mjs.
+  ['1940-06', [-5, 42, 8, 51], 'France falls', 1940],
+  ['1940-06', [26.5, 45.5, 30, 48.5], 'Bessarabia to the Soviet Union', 1940],
+  ['1941-04', [14, 40, 23, 46], 'Yugoslavia and Greece invaded', 1941],
   ['1941-06', [24, 47, 40, 60], 'Germany invades the Soviet Union'],
   ['1942-03', [95, -10, 140, 20], 'Japan takes Southeast Asia'],
   ['1945-05', [6, 47, 20, 55], 'Germany surrenders'],

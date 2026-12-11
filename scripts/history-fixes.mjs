@@ -30,7 +30,8 @@
 // Fixes run in order, so a later fix sees the names an earlier one gave.
 
 // The fixes themselves are in scripts/history-fixes/, one file per era, applied oldest first.
-// civil-wars.mjs is applied later, once the changes have their months (see LATE_FIXES).
+// civil-wars.mjs, world-war-2.mjs, divided-germany.mjs and blank-land-1900s.mjs are applied later, once the changes
+// have their months (see LATE_FIXES).
 
 import fs from 'fs'
 import { geoArea, geoBounds, geoCentroid } from 'd3-geo'
@@ -46,10 +47,13 @@ import bordersEurope from './history-fixes/borders-europe.mjs'
 import bordersAmericas from './history-fixes/borders-americas.mjs'
 import bordersAsiaAfrica from './history-fixes/borders-asia-africa.mjs'
 import civilWars from './history-fixes/civil-wars.mjs'
+import worldWar2 from './history-fixes/world-war-2.mjs'
+import dividedGermany from './history-fixes/divided-germany.mjs'
+import blankLand from './history-fixes/blank-land-1900s.mjs'
 
 export const FIXES = [...era1, ...era2, ...era3, ...era4, ...era5, ...restores, ...bordersEurope, ...bordersAmericas, ...bordersAsiaAfrica]
 // Applied in a second pass, after the border changes are dated to the month, so their dates are exact.
-export const LATE_FIXES = [...civilWars]
+export const LATE_FIXES = [...civilWars, ...worldWar2, ...dividedGermany, ...blankLand]
 
 const P = (f) => f.properties
 
@@ -78,13 +82,18 @@ function split(f, from, to) {
   return { inside, outside }
 }
 
-const overlaps = (a, b) => a[0][0] <= b[1][0] && b[0][0] <= a[1][0] && a[0][1] <= b[1][1] && b[0][1] <= a[1][1]
+// Whether two geoBounds boxes overlap. A box whose west edge is east of its east edge crosses the
+// 180° meridian (Russia with Chukotka, the United States with the Aleutians): it's two lon ranges.
+const lonRanges = ([[w], [e]]) => (w <= e ? [[w, e]] : [[w, 180], [-180, e]])
+const overlaps = (a, b) =>
+  a[0][1] <= b[1][1] && b[0][1] <= a[1][1] && lonRanges(a).some(([w1, e1]) => lonRanges(b).some(([w2, e2]) => w1 <= e2 && w2 <= e1))
+const KM2 = 1 / 6371 ** 2 // one km², in steradians (geoArea's unit)
 const FC = (features) => ({ type: 'FeatureCollection', features })
 const multi = (fs) => ({ type: 'MultiPolygon', coordinates: fs.flatMap((f) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates)) })
 const shapeFeature = (geometry) => ({ type: 'Feature', properties: {}, geometry })
 
 // Runs one mapshaper command on in-memory layers: '-i a.json -erase b.json' → the features left.
-async function mapshape(cmd, layers) {
+export async function mapshape(cmd, layers) {
   const out = await mapshaper.applyCommands(`${cmd} -o out.json format=geojson`, layers)
   const json = JSON.parse(out['out.json'])
   // Layers without attributes come back as a bare GeometryCollection.
@@ -188,20 +197,25 @@ async function addShape(features, fix) {
   const near = (f) => !(rowEnd(P(f)) < from || rowStart(P(f)) > to) && overlaps(geoBounds(f), box)
   if (!act.under) {
     const keep = []
-    const cut = []
+    const left = []
     for (const f of features) {
       if (!near(f) || (act.eraseFrom && !act.eraseFrom.includes(P(f).Name))) { keep.push(f); continue }
+      // Only the pieces near the new shape go through the cut: far-off pieces (islands across the
+      // 180° line) confuse mapshaper's flat-map clipping and can come back bloated. One row at a
+      // time: rows of different years overlap, and cut together in one layer mapshaper builds one
+      // topology for all of them and can lose land (mainland Armenia 1996–99, East Anglia).
+      const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates
+      const isNear = (c) => overlaps(geoBounds({ type: 'Polygon', coordinates: upright(c) }), box)
+      const nearby = { type: 'MultiPolygon', coordinates: polys.filter(isNear) }
+      if (!nearby.coordinates.length) { keep.push(f); continue }
+      const rest = await mapshape('-i a.json -erase b.json', { 'a.json': FC([{ ...f, geometry: nearby }]), 'b.json': FC([shapeFeature(made.geometry)]) })
+      // A row the shape doesn't actually reach stays whole, rather than split into months for nothing.
+      if (Math.abs(geoArea(nearby) - rest.reduce((t, g) => t + geoArea(g), 0)) < KM2) { keep.push(f); continue }
       const { inside, outside } = split(f, from, to)
       keep.push(...outside)
-      // Only the pieces near the new shape go through the cut: far-off pieces (islands across the
-      // 180° line) confuse mapshaper's flat-map clipping and can come back bloated.
-      const polys = inside.geometry.type === 'Polygon' ? [inside.geometry.coordinates] : inside.geometry.coordinates
-      const isNear = (c) => overlaps(geoBounds({ type: 'Polygon', coordinates: upright(c) }), box)
-      const far = polys.filter((c) => !isNear(c))
-      if (far.length) keep.push({ ...inside, properties: { ...P(inside) }, geometry: { type: 'MultiPolygon', coordinates: far } })
-      if (far.length < polys.length) cut.push({ ...inside, geometry: { type: 'MultiPolygon', coordinates: polys.filter(isNear) } })
+      const pieces = [...polys.filter((c) => !isNear(c)), ...(rest.length ? multi(rest).coordinates : [])]
+      if (pieces.length) left.push({ ...inside, properties: { ...P(inside) }, geometry: { type: 'MultiPolygon', coordinates: pieces } })
     }
-    const left = cut.length ? await mapshape('-i a.json -erase b.json', { 'a.json': FC(cut), 'b.json': FC([shapeFeature(made.geometry)]) }) : []
     if (act.eraseFrom) return [...keep, ...left]
     return [...keep, ...left, { type: 'Feature', geometry: made.geometry, properties: withSpan(props, from, to) }]
   }
@@ -214,7 +228,16 @@ async function addShape(features, fix) {
   for (let i = 0; i < edges.length - 1; i++) {
     const [a, b] = [edges[i], edges[i + 1] - 1]
     const there = others.filter((f) => rowStart(P(f)) <= a && b <= rowEnd(P(f)))
-    const left = there.length ? await mapshape('-i a.json -erase b.json', { 'a.json': FC([shapeFeature(made.geometry)]), 'b.json': FC(there) }) : [shapeFeature(made.geometry)]
+    // One piece of land at a time: erasing a whole layer at once, mapshaper sometimes takes away
+    // everything (the 1946 Kingdom of Greece with two small islets touching its coast erased all of
+    // the 1949 shape, holes included, and left Thessaly blank).
+    let left = [shapeFeature(made.geometry)]
+    for (const f of there) {
+      for (const c of f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates) {
+        if (!left.length || !overlaps(geoBounds({ type: 'Polygon', coordinates: upright(c) }), box)) continue
+        left = await mapshape('-i a.json -erase b.json', { 'a.json': FC(left), 'b.json': FC([shapeFeature({ type: 'Polygon', coordinates: c })]) })
+      }
+    }
     if (left.length) added.push({ type: 'Feature', geometry: multi(left), properties: withSpan(props, a, b) })
   }
   return [...features, ...added]
@@ -260,4 +283,54 @@ export async function applyFixes(features, fixes) {
     out = next
   }
   return out
+}
+
+// Fixes that add a piece to a state (a `restore` within another shape, a fill `under` the rest) leave
+// it as a row of its own beside the state's main row: the map would draw a border between them and
+// label both. So rows with the same name and empire that exist at the same time are merged into one
+// shape for each stretch of months in which the same rows overlap. Run once, after all fixes.
+export async function mergeSameRows(features, log = console.log) {
+  const groups = new Map()
+  features.forEach((f, i) => {
+    const k = `${P(f).Name}|${P(f).MemberOf ?? ''}`
+    if (!groups.has(k)) groups.set(k, [])
+    groups.get(k).push(i)
+  })
+  const drop = new Set()
+  const added = []
+  let merged = 0
+  for (const rows of groups.values()) {
+    if (rows.length < 2) continue
+    // Rows of the group that overlap another in time, in clusters (overlap chains).
+    const sorted = [...rows].sort((a, b) => rowStart(P(features[a])) - rowStart(P(features[b])))
+    const clusters = []
+    let cur = null
+    let curEnd = -Infinity
+    for (const i of sorted) {
+      const p = P(features[i])
+      if (cur && rowStart(p) <= curEnd) { cur.push(i); curEnd = Math.max(curEnd, rowEnd(p)) }
+      else { cur = [i]; clusters.push(cur); curEnd = rowEnd(p) }
+    }
+    for (const cl of clusters) {
+      if (cl.length < 2) continue
+      const cuts = [...new Set(cl.flatMap((i) => [rowStart(P(features[i])), rowEnd(P(features[i])) + 1]))].sort((a, b) => a - b)
+      const area = (i) => geoArea(features[i])
+      for (let k = 0; k < cuts.length - 1; k++) {
+        const [a, b] = [cuts[k], cuts[k + 1] - 1]
+        const alive = cl.filter((i) => rowStart(P(features[i])) <= a && b <= rowEnd(P(features[i])))
+        if (!alive.length) continue
+        const main = alive.reduce((m, i) => (area(i) > area(m) ? i : m))
+        let geometry = features[main].geometry
+        if (alive.length > 1) {
+          const out = await mapshape('-i a.json -dissolve2', { 'a.json': FC(alive.map((i) => shapeFeature(features[i].geometry))) })
+          geometry = multi(out)
+          merged++
+        }
+        added.push({ ...features[main], geometry, properties: withSpan(P(features[main]), a, b) })
+      }
+      for (const i of cl) drop.add(i)
+    }
+  }
+  log(`Merged same-name rows into one shape in ${merged} stretches`)
+  return [...features.filter((_, i) => !drop.has(i)), ...added]
 }

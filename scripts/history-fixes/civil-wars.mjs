@@ -135,4 +135,12 @@ export default [
   ['Somaliland', '1991-05', 1999, { draw: SOMALILAND, within: ['Somalia', 1995], wikidata: null, member: '' }], // declared independence 18 May 1991
   ['Abkhazia', '1993-10', 1999, { draw: ABKHAZIA, within: ['Georgia', 1995], wikidata: null, member: '' }], // Sukhumi fell 27 September 1993
   ['Republic of Artsakh', '1994-05', 1999, { draw: KARABAKH, within: ['Republic of Azerbaijan', 1995], wikidata: null, member: '' }], // ceasefire 12 May 1994
+  // Kosovo under the UN (UNMIK) after the Kosovo War (Yugoslav forces withdrew in June 1999); continued
+  // to 2008 in scripts/history-fixes/modern.mjs. The edges with Albania and Macedonia overshoot, and are
+  // kept to Yugoslavia's.
+  ['Kosovo (UN administration)', '1999-06', 1999, { within: ['Federal Republic of Yugoslavia', 1999], wikidata: null, member: '', draw: [
+    [19.95, 42.5], [20.03, 42.62], [20.1, 42.7], [20.2, 42.77], [20.35, 42.83], [20.45, 42.9], [20.55, 43.0], [20.65, 43.12],
+    [20.8, 43.27], [20.95, 43.17], [21.1, 43.1], [21.25, 43.05], [21.45, 42.93], [21.6, 42.8], [21.78, 42.69], [21.72, 42.55],
+    [21.6, 42.4], [21.65, 42.1], [21.0, 42.0], [20.55, 41.75], [20.4, 42.05], [20.2, 42.3],
+  ] }],
 ]

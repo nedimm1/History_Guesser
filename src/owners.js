@@ -9,7 +9,7 @@
 
 // [power, pattern]. The first match wins, so more specific patterns come first.
 const POWERS = [
-  ['United States', /^United States of America$/],
+  ['United States', /^United States( of America)?$/],
   ['United Kingdom', /\bBritish\b|\bBritain\b|\bEngland\b|\bEnglish\b|United Kingdom of Great Britain|Commonwealth of Nations/],
   ['France', /\bFrench\b|\bFrance\b|Bourbon Kingdom|Vichy/],
   // Franco's side of the civil war of 1936–39, so it doesn't share the Republic's colour.
@@ -18,6 +18,8 @@ const POWERS = [
   ['Portugal', /\bPortug/],
   ['Netherlands', /\bDutch\b|\bNetherland|\bBatavian\b/],
   ['Belgium', /\bBelgi/],
+  // East Germany, so it doesn't share West Germany's colour.
+  ['East Germany', /^German Democratic Republic$/],
   ['Germany', /\bGerman\b|\bGermany\b|\bPrussia\b|\bNazi\b/],
   ['Austria', /\bAustria|Habsburg Monarchy/],
   ['Italy', /\bItaly\b|\bItalian\b/],
@@ -26,6 +28,8 @@ const POWERS = [
   // The Whites of the Russian Civil War, so they don't share Soviet Russia's colour.
   ['White movement', /^White movement$|^Russian State$|^South Russia$/],
   ['Russia', /\bRussia|\bSoviet\b|\bMuscov/],
+  ['Ukraine', /^Ukraine$/],
+  ['Islamic State', /^Islamic State$/],
   ['Japan', /\bJapan\b|\bTokugawa\b/],
   ['Ottoman Empire', /\bOttoman\b/],
 ]
@@ -49,10 +53,13 @@ const POWER_COLORS = {
   Portugal: '#8dbb7f',
   Netherlands: '#e8a25a',
   Germany: '#9a9a8c',
+  'East Germany': '#c8956a',
   Italy: '#a6c48a',
   Belgium: '#c9b07a',
   Russia: '#b9a0cc',
   'United States': '#86b8b0',
+  Ukraine: '#e2c76c',
+  'Islamic State': '#6f6b64',
   Japan: '#e09aa8',
   'Ottoman Empire': '#b98b6d',
   Denmark: '#d4a3b8',

@@ -24,9 +24,12 @@
 // Changes no event reaches keep whole years (they show from January of year B).
 
 import fs from 'fs'
+import { geoArea } from 'd3-geo'
+import { mapshape } from './history-fixes.mjs'
 import { MONTHS_FROM, parseMonth, yearOf, monthOf, monthIndex, rowStart, rowEnd, withSpan } from '../src/dates.js'
 
 const P = (f) => f.properties
+const FC = (features) => ({ type: 'FeatureCollection', features })
 const MAX_VERTICES = 400 // per ring, for the overlap tests (plenty for "do these overlap at all")
 
 // Planar outline of a feature: [{ box, rings }] per polygon, rings thinned out.
@@ -131,7 +134,7 @@ function goneFrom(s) {
   return d === lastDay ? monthIndex(y, m) + 1 : monthIndex(y, m)
 }
 
-export function dateChanges(features, events, ohm, log = console.log) {
+export async function dateChanges(features, events, ohm, log = console.log) {
   const cache = new Map()
   const shapes = (i) => (cache.has(i) ? cache.get(i) : (cache.set(i, outline(features[i])), cache.get(i)))
   const pointCache = new Map()
@@ -142,6 +145,9 @@ export function dateChanges(features, events, ohm, log = console.log) {
     if (!boundsCache.has(i)) boundsCache.set(i, shapes(i).reduce((b, p) => [Math.min(b[0], p.box[0]), Math.min(b[1], p.box[1]), Math.max(b[2], p.box[2]), Math.max(b[3], p.box[3])], [Infinity, Infinity, -Infinity, -Infinity]))
     return boundsCache.get(i)
   }
+  // Each row's year boundaries as the source has them, before any event moves it.
+  const bornAt = features.map((f) => P(f).FromYear)
+  const goneAt = features.map((f) => P(f).ToYear + 1)
   const boundaries = new Map()
   const at = (B) => (boundaries.has(B) ? boundaries.get(B) : (boundaries.set(B, rowsAt(features, B)), boundaries.get(B)))
   const lastB = MONTHS_FROM - 1 + 200 // 1999: from 2000 the data is OHM's
@@ -224,5 +230,53 @@ export function dateChanges(features, events, ohm, log = console.log) {
     if (ev.box || names.length > 1) log(`  ${fmt(ev.t)} ${ev.what} (boundary ${pick.B}): ${names.slice(0, 6).join(', ')}${names.length > 6 ? ` +${names.length - 6} more` : ''}`)
   }
   log(`Dated ${changes} border changes to the month (${rowsMoved} row ends)`)
-  return features
+
+  // Repair: an event can end a row without starting everything that takes over its land at the
+  // same time (France's 1939 row ended by Poland's partition, Vichy France starting with the fall of
+  // France), and the land between is left blank. That land, exactly, is kept by its old owner until
+  // the successor starts: a piece of its own, which mergeSameRows joins to the owner's other rows.
+  // Old borders a few months too long rather than no borders, and nothing drawn twice.
+  const byBoundary = new Map()
+  features.forEach((_, i) => {
+    for (const [B, side] of [[goneAt[i], 'ending'], [bornAt[i], 'starting']]) {
+      if (!ok(B)) continue
+      if (!byBoundary.has(B)) byBoundary.set(B, { ending: [], starting: [] })
+      byBoundary.get(B)[side].push(i)
+    }
+  })
+  // The land of e that goes to s and lies blank in the month after e ends (null if under MIN_GAP).
+  // Measured, not sampled: it can be a small part of two big empires (the Philippines between
+  // Japan's and the United States' rows in early 1945).
+  const MIN_GAP = 1000 // km²
+  const areaKm2 = (fs) => fs.reduce((t, f) => t + geoArea(f), 0) * 6371 ** 2
+  async function blankBetween(e, s, end) {
+    if (!meets(boundsOf(e), boundsOf(s))) return null
+    const both = await mapshape('-i a.json -clip b.json', { 'a.json': FC([features[e]]), 'b.json': FC([features[s]]) })
+    if (areaKm2(both) < MIN_GAP) return null
+    // Plain coordinate extents (geoBounds wraps round the 180° meridian, which meets() can't read).
+    const points = both.flatMap(({ geometry: g }) => (g ? (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).flat(2) : []))
+    const box = points.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity])
+    const there = features.filter((f, j) => j !== e && rowStart(P(f)) <= end + 1 && end + 1 <= rowEnd(P(f)) && meets(boundsOf(j), box))
+    const blank = there.length ? await mapshape('-i a.json -erase b.json', { 'a.json': FC(both), 'b.json': FC(there) }) : both
+    return areaKm2(blank) >= MIN_GAP ? blank : null
+  }
+  const remnants = []
+  for (const [B, { ending, starting }] of [...byBoundary].sort((a, b) => a[0] - b[0])) {
+    for (const e of ending) {
+      const p = P(features[e])
+      const end = rowEnd(p)
+      for (const s of starting) {
+        const q = P(features[s])
+        if (rowStart(q) <= end + 1) continue
+        const blank = await blankBetween(e, s, end)
+        if (!blank) continue
+        log(`  kept ${p.Name}'s land going to ${q.Name} ${fmt(end + 1)}–${fmt(rowStart(q) - 1)} (boundary ${B}), ${Math.round(areaKm2(blank))} km²`)
+        const coordinates = blank.flatMap((f) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates))
+        remnants.push({ ...features[e], geometry: { type: 'MultiPolygon', coordinates }, properties: withSpan(p, end + 1, rowStart(q) - 1) })
+      }
+    }
+  }
+  const repaired = remnants.length
+  log(`Closed ${repaired} gaps between rows and their successors`)
+  return [...features, ...remnants]
 }

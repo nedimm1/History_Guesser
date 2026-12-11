@@ -47,6 +47,8 @@ export default [
   ['French Indochina', 1955, 1957, { parts: [75, 10, 89, 23.5], rename: 'Republic of India', member: '' }], // French India handed to India Nov 1954
   ['French Indochina', 1900, 1943, { parts: [116.5, 38.5, 118, 40], rename: 'French Concession of Tianjin' }], // concession, not Indochina; given up 1943
   ['French Indochina', 1944, 1945, { parts: [116.5, 38.5, 118, 40], drop: true }], // concession returned to China 1943
+  ['Kingdom of Italy', 1901, 1946, { parts: [116.5, 38.5, 118, 40], rename: 'Italian Concession of Tianjin' }], // a concession, not Italy: drawn as part of Italy it tied Italy's borders to China's (1945–46)
+  ['Italian Concession of Tianjin', 1944, 1946, { drop: true }], // taken by Japan 1943, then returned to China
   ['British Colonial Empire', 1901, 1904, { parts: [112, -45, 147, -10.5], rename: 'Commonwealth of Australia', member: '' }], // federation 1 Jan 1901
   ['British Colonial Empire', 1901, 1904, { parts: [147, -45, 150, -38], rename: 'Commonwealth of Australia', member: '' }], // Flinders Island (Tasmania)
   ['British Gold Coast', 1900, 1904, { parts: [2, 4, 15, 14], rename: 'Southern Nigeria' }], // Lagos and the Southern Nigeria Protectorate

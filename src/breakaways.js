@@ -9,9 +9,11 @@
 // fighting over one whole country (Reds and Whites, Republicans and Nationalists) are not listed:
 // neither side is a region of the other, and they need their own colours to be told apart.
 const BREAKAWAYS = [
-  [/^Kosovo$/, /^Serbia$/],
+  // Kosovo while the UN ran it (1999–2008); independent Kosovo is drawn as a country.
+  [/^Kosovo \(UN administration\)$/, /^Serbia$|^Serbia and Montenegro$|^Federal Republic of Yugoslavia$/],
   [/^Somaliland$/, /^Somalia$/],
-  [/^(Donetsk|Luhansk) People's Republic$|^Russian-occupied Ukraine$/, /^Ukraine$/],
+  // Russian-occupied Ukraine (from 2022) is not listed: it's drawn in Russia's colour, as Russia holds it.
+  [/^(Donetsk|Luhansk) People's Republic$/, /^Ukraine$/],
   [/^Transnistria$|^Gagauzia$/, /Moldova$/],
   [/^Abkhazia$|^South Ossetia$/, /^Georgia$/],
   [/^Republic of Artsakh$/, /Azerbaijan$/],
@@ -27,7 +29,9 @@ const BREAKAWAYS = [
   [/^Houthi-held Yemen$/, /^Yemen$/],
   [/Tobruk government/, /^Libya$/],
   [/^Syrian opposition$|^North and East Syria$/, /^Syria/],
-  [/^Islamic State$/, /^Syria|^Iraq$/], // on both sides of the border: each part is shown inside its own country
+  // The Islamic State is not listed: it ruled its land as a state, and is drawn as one.
+  [/^Iraqi Kurdistan$/, /^Iraq$/],
+  [/^Islamic Courts Union$|^Al-Shabaab$/, /^Somalia$/],
 ]
 
 // For each name in the list: the index of the country it is shown inside, or -1.

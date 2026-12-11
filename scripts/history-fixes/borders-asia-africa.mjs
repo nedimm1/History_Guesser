@@ -107,6 +107,11 @@ export default [
   // --- South Asia ---
   ['Talpur Dynasty', 1840, 1841, { restore: 1842 }], // the Talpur Amirs ruled Sindh until the British conquest of 1843
 
+  // --- Iran, 1942–45 ---
+  // The source splits Iran between the British Empire and the Soviet Union during the Anglo-Soviet
+  // occupation (August 1941 – 1946); Iran stayed a sovereign state throughout.
+  ['Pahlavi Dynasty', 1942, 1945, { restore: 1941 }],
+
   // --- Xinjiang ---
   ['Republic of China', 1940, 1942, { draw: XINJIANG, within: ['Republic of China', 1939] }], // Sheng Shicai's Xinjiang was a Chinese province (Soviet-backed); the USSR never annexed it
 

@@ -18,7 +18,7 @@ import { geoArea } from 'd3-geo'
 import mapshaper from 'mapshaper'
 import { MAX_YEAR, OHM_FROM } from '../src/chunks.js'
 import { monthIndex, withSpan } from '../src/dates.js'
-import { applyFixes } from './history-fixes.mjs'
+import { applyFixes, mergeSameRows } from './history-fixes.mjs'
 import MODERN_FIXES from './history-fixes/modern.mjs'
 
 const osmtogeojson = createRequire(import.meta.url)('osmtogeojson')
@@ -51,6 +51,15 @@ const DATES = [
   ['Wallis and Futuna', 'start_date', '1961-07-29'],
   [2851792, 'start_date', '1925-08-14'], // Norway with Svalbard, replacing the older version
   [2945316, 'start_date', '1966-11-10'], // Ecuador, replacing the older version
+  // OHM starts these rows at a border change in 2000 and has no row for the months before, which
+  // were left blank: Israel's withdrawal from southern Lebanon (May 2000), the Saudi–Yemeni
+  // Jeddah treaty (June 2000), and border surveys.
+  ['Israel', 'start_date', '1949-07-20'],
+  ['Lebanon', 'start_date', '1943-11-22'],
+  ['Saudi Arabia', 'start_date', '1932-09-23'],
+  ['Cameroon', 'start_date', '1972-05-20'],
+  ['Nicaragua', 'start_date', '1979-07-19'],
+  [2874769, 'end_date', '2021-11-29'], // Barbados as a monarchy, until the republic of 30 November 2021
 ]
 
 // Names OHM gives that aren't the ones in use: [name or OHM relation ID, name to show].
@@ -59,6 +68,9 @@ const NAMES = [
   [2864409, 'East Timor (UN administration)'], // UNTAET ran it from 1999 until independence in May 2002
   [2822856, 'Islamic Emirate of Afghanistan'], // the Taliban's state since August 2021
   ['Yugoslavia', 'Federal Republic of Yugoslavia'], // its official name until Serbia and Montenegro (February 2003)
+  // The Palestinian Authority ran the Gaza Strip from 1994 (Israel kept its settlements and
+  // borders until the 2005 pull-out); merged with Palestine's West Bank row.
+  ['Israeli administration of Gaza', 'Palestine'],
 ]
 
 // Wikidata IDs for the countries OHM has none for (scripts/build-flags.mjs finds flags by them).
@@ -165,7 +177,8 @@ const startOf = ({ properties: p }) => monthIndex(p.FromYear, p.FromMonth)
 features.sort((a, b) => startOf(a) - startOf(b))
 
 // Breakaway states and occupied land (scripts/history-fixes/modern.mjs), drawn last so they sit on top.
-const fixed = await applyFixes(features, MODERN_FIXES)
+// Rows with the same name at the same time (the Islamic State's Syrian and Iraqi halves) become one.
+const fixed = await mergeSameRows(await applyFixes(features, MODERN_FIXES))
 
 const tmp = 'data-src/ohm-modern.geojson'
 fs.writeFileSync(tmp, JSON.stringify({ type: 'FeatureCollection', features: fixed }))

@@ -22,7 +22,7 @@ import fs from 'fs'
 import { execFileSync } from 'child_process'
 import mapshaper from 'mapshaper'
 import { MIN_YEAR, MAX_YEAR, OHM_FROM, chunks } from '../src/chunks.js'
-import { FIXES, LATE_FIXES, applyFixes } from './history-fixes.mjs'
+import { FIXES, LATE_FIXES, applyFixes, mergeSameRows } from './history-fixes.mjs'
 import { RENAMES } from './build-cliopatria-renames.mjs'
 import { dateChanges, ohmDates } from './month-dates.mjs'
 import MONTH_EVENTS from './history-fixes/months.mjs'
@@ -60,8 +60,9 @@ for (const f of territories.features) {
 }
 territories.features = await applyFixes(territories.features, FIXES)
 const ohm = await ohmDates(`${SRC_DIR}/ohm-dates.json`, 'https://overpass-api.openhistoricalmap.org/api/interpreter')
-territories.features = dateChanges(territories.features, MONTH_EVENTS, ohm)
+territories.features = await dateChanges(territories.features, MONTH_EVENTS, ohm)
 territories.features = await applyFixes(territories.features, LATE_FIXES)
+territories.features = await mergeSameRows(territories.features)
 fs.writeFileSync(base, JSON.stringify(territories))
 
 const list = chunks()
@@ -71,7 +72,9 @@ for (const f of fs.readdirSync(OUT_DIR)) if (f.endsWith('.json') && !keep.has(f)
 for (const [from, to] of mine) {
   await mapshaper.runCommands(
     `-i ${base} -filter 'FromYear <= ${to} && ToYear >= ${from}' -rename-layers borders ` +
-      `-simplify 40% keep-shapes -o ${OUT_DIR}/${from}.json format=topojson quantization=100000`,
+      // Small territories (under 5,000 km²: West Berlin, Luxembourg, city-states) keep every point:
+      // simplified like the rest they lose their shape (West Berlin shrank to a sliver).
+      `-simplify variable percentage='this.area < 5e9 ? "100%" : "40%"' keep-shapes -o ${OUT_DIR}/${from}.json format=topojson quantization=100000`,
   )
 }
 fs.writeFileSync(
@@ -80,5 +83,5 @@ fs.writeFileSync(
     sources: { [`${MIN_YEAR}–${OHM_FROM - 1}`]: 'Cliopatria (Seshat Global History Databank), CC BY 4.0', [`${OHM_FROM}–${MAX_YEAR}`]: 'OpenHistoricalMap, CC0' },
     minYear: MIN_YEAR, maxYear: MAX_YEAR, chunks: list }),
 )
-fs.rmSync(base)
+if (!process.env.KEEP_BASE) fs.rmSync(base) // KEEP_BASE=1 keeps data-src/territories.json, for trying out the chunk export
 console.log(`Wrote ${mine.length} chunks to ${OUT_DIR}/ (chunks from ${OHM_FROM}: npm run data:modern)`)
