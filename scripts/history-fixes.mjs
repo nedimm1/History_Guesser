@@ -30,11 +30,11 @@
 // Fixes run in order, so a later fix sees the names an earlier one gave.
 
 // The fixes themselves are in scripts/history-fixes/, one file per era, applied oldest first.
-// civil-wars.mjs, world-war-2.mjs, divided-germany.mjs and blank-land-1900s.mjs are applied later, once the changes
+// civil-wars.mjs, world-war-2.mjs, divided-germany.mjs, wars-1900s.mjs and blank-land-1900s.mjs are applied later, once the changes
 // have their months (see LATE_FIXES).
 
 import fs from 'fs'
-import { geoArea, geoBounds, geoCentroid } from 'd3-geo'
+import { geoArea, geoBounds, geoCentroid, geoContains } from 'd3-geo'
 import mapshaper from 'mapshaper'
 import { parseMonth, rowStart, rowEnd, withSpan } from '../src/dates.js'
 import era1 from './history-fixes/1-999.mjs'
@@ -50,10 +50,11 @@ import civilWars from './history-fixes/civil-wars.mjs'
 import worldWar2 from './history-fixes/world-war-2.mjs'
 import dividedGermany from './history-fixes/divided-germany.mjs'
 import blankLand from './history-fixes/blank-land-1900s.mjs'
+import wars from './history-fixes/wars-1900s.mjs'
 
 export const FIXES = [...era1, ...era2, ...era3, ...era4, ...era5, ...restores, ...bordersEurope, ...bordersAmericas, ...bordersAsiaAfrica]
 // Applied in a second pass, after the border changes are dated to the month, so their dates are exact.
-export const LATE_FIXES = [...civilWars, ...worldWar2, ...dividedGermany, ...blankLand]
+export const LATE_FIXES = [...civilWars, ...worldWar2, ...dividedGermany, ...wars, ...blankLand]
 
 const P = (f) => f.properties
 
@@ -148,7 +149,7 @@ async function landShape() {
 // The rows alive in `year` named `name`, as one shape (null if none).
 function rowShape(features, name, year) {
   const rows = features.filter((f) => P(f).Name === name && P(f).FromYear <= year && year <= P(f).ToYear)
-  return rows.length ? { geometry: multi(rows), template: rows[0] } : null
+  return rows.length ? { geometry: multi(rows), template: rows[0], rows } : null
 }
 
 // The new shape a `restore` or `draw` fix describes, or null.
@@ -172,7 +173,12 @@ async function newShape(features, [name, , , act]) {
     // Only the part inside another territory's shape in some year: [name, year].
     const outer = rowShape(features, act.within[0], act.within[1])
     if (!outer) return null
-    const inside = await mapshape('-i a.json -clip b.json', { 'a.json': FC([shapeFeature(geometry)]), 'b.json': FC([shapeFeature(outer.geometry)]) })
+    let inside = await mapshape('-i a.json -clip b.json', { 'a.json': FC([shapeFeature(geometry)]), 'b.json': FC([shapeFeature(outer.geometry)]) })
+    // mapshaper sometimes finds nothing inside two neighbouring rows taken together (Iran and its
+    // Shatt al-Arab bank, 1979) though each alone gives a piece: then clip to them one at a time.
+    if (!inside.length && outer.rows.length > 1) {
+      for (const row of outer.rows) inside.push(...(await mapshape('-i a.json -clip b.json', { 'a.json': FC([shapeFeature(geometry)]), 'b.json': FC([row]) })))
+    }
     if (!inside.length) return null
     geometry = multi(inside)
     template ??= outer.template
@@ -332,5 +338,32 @@ export async function mergeSameRows(features, log = console.log) {
     }
   }
   log(`Merged same-name rows into one shape in ${merged} stretches`)
-  return [...features.filter((_, i) => !drop.has(i)), ...added]
+  return dropStrayHoles([...features.filter((_, i) => !drop.has(i)), ...added], log)
+}
+
+// Holes lying outside their own polygon. Cutting a shape out of a row that already had a hole there
+// (Luxembourg out of Nazi Germany, 1944) can leave the hole ring behind once the outer ring no longer
+// goes round it; d3 then counts the hole's land as the row's (winding), drawing it over the neighbour.
+function dropStrayHoles(features, log) {
+  let dropped = 0
+  const clean = (rings) => {
+    if (rings.length < 2 || geoArea({ type: 'Polygon', coordinates: [rings[0]] }) > 2 * Math.PI) return rings
+    const outer = { type: 'Polygon', coordinates: [rings[0]] }
+    const kept = rings.filter((ring, i) => {
+      if (i === 0) return true
+      const step = Math.max(1, Math.floor(ring.length / 6))
+      const inside = ring.some((pt, k) => k % step === 0 && geoContains(outer, pt))
+      if (!inside) dropped++
+      return inside
+    })
+    return kept
+  }
+  const out = features.map((f) => {
+    const g = f.geometry
+    if (g?.type === 'Polygon') return { ...f, geometry: { ...g, coordinates: clean(g.coordinates) } }
+    if (g?.type === 'MultiPolygon') return { ...f, geometry: { ...g, coordinates: g.coordinates.map(clean) } }
+    return f
+  })
+  log(`Dropped ${dropped} hole rings lying outside their polygon`)
+  return out
 }

@@ -31,6 +31,7 @@ const BREAKAWAYS = [
   [/^Syrian opposition$|^North and East Syria$/, /^Syria/],
   // The Islamic State is not listed: it ruled its land as a state, and is drawn as one.
   [/^Iraqi Kurdistan$/, /^Iraq$/],
+  [/^Azerbaijan People's Government$|^Republic of Mahabad$/, /^Pahlavi Dynasty$/], // Soviet-backed, 1945–46
   [/^Islamic Courts Union$|^Al-Shabaab$/, /^Somalia$/],
 ]
 

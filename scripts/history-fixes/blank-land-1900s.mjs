@@ -52,8 +52,9 @@ export default [
 
   // ── Smaller holes (3,000–9,000 km²) in the source's shapes ──
   ['Kingdom of Egypt', 1922, 1946, { draw: [[31.9, 29.8], [32.7, 29.8], [32.7, 31.4], [31.9, 31.4]], under: true }], // the Suez Canal's west bank
-  ['Nazi Germany', '1944-01', '1944-06', { draw: [[-2, 49], [-1, 49], [-1, 49.8], [-2, 49.8]], under: true }], // the Cotentin, until D-Day
-  ['French Fourth Republic', '1944-07', '1945-01', { draw: [[-2, 49], [-1, 49], [-1, 49.8], [-2, 49.8]], under: true }],
+  ['Nazi Germany', '1944-01', '1944-06', { draw: [[-2, 48.6], [1.5, 48.6], [1.5, 49.8], [-2, 49.8]], under: true }], // Lower Normandy and the Cotentin, until D-Day
+  ['French Fourth Republic', '1944-07', '1945-01', { draw: [[-2, 48.6], [1.5, 48.6], [1.5, 49.8], [-2, 49.8]], under: true }],
+  ['Nazi Germany', '1944-08', '1944-09', { draw: [[22.5, 39.9], [24.5, 39.9], [24.5, 40.9], [22.5, 40.9]], under: true }], // Chalkidiki, until the Germans left Greece (October 1944)
   ['Italian Social Republic', '1943-10', '1945-04', { draw: [[7.5, 43.7], [10.2, 43.7], [10.2, 44.7], [7.5, 44.7]], under: true }], // Liguria
   ['French Fourth Republic', '1945-01', '1945-01', { draw: [[8.45, 41.3], [9.7, 41.3], [9.7, 43.1], [8.45, 43.1]], under: true }], // Corsica
   ['Kingdom of Greece', 1946, 1948, { restore: 1949, under: true }], // Thessaly and Epirus, left out during the civil war

@@ -2,10 +2,10 @@
 // months, like civil-wars.mjs.
 //
 // The source keeps Berlin's four occupation sectors as pieces of the United States, the United
-// Kingdom, France and the Soviet Union until reunification, drawn over East Germany. They are right
-// until the two German states were founded (1949); from then on Berlin is West Berlin (the three
-// western sectors, tied to the Federal Republic and drawn in its colour) and East Berlin, the
-// capital of the German Democratic Republic.
+// Kingdom, France and the Soviet Union until reunification, drawn over East Germany, and in the
+// wrong places. Here they are redrawn for 1945–49; from the founding of the two German states
+// (1949) Berlin is West Berlin (the three western sectors, tied to the Federal Republic and drawn
+// in its colour) and East Berlin, the capital of the German Democratic Republic.
 
 // West Berlin: the sector boundary, along the Wall from 1961.
 const WEST_BERLIN = [
@@ -17,8 +17,21 @@ const WEST_BERLIN = [
 // Around Berlin: to fill what the sectors leave once they are gone.
 const AROUND_BERLIN = [[12.9, 52.25], [13.9, 52.25], [13.9, 52.8], [12.9, 52.8]]
 const BERLIN_BOX = [12.9, 52.25, 13.9, 52.8]
+// Inside West Berlin: the British sector (Spandau, Charlottenburg, Wilmersdorf, Tiergarten) and the
+// French sector (Reinickendorf, Wedding), carved out of the American one, which is the rest.
+const BRITISH_SECTOR = [
+  [13.05, 52.46], [13.05, 52.62], [13.22, 52.62], [13.22, 52.56], [13.28, 52.555], [13.34, 52.53], [13.375, 52.522], [13.375, 52.505],
+  [13.33, 52.5], [13.3, 52.47], [13.2, 52.44],
+]
+const FRENCH_SECTOR = [[13.22, 52.56], [13.25, 52.68], [13.42, 52.68], [13.4, 52.535], [13.34, 52.53], [13.28, 52.555]]
 
 export default [
+  // 1945–49: the source's sectors are drawn in the wrong places (the French one over the city
+  // centre). The Red Army held all of Berlin until the Western Allies moved in, in July 1945.
+  ['Union of Soviet Socialist Republics', '1945-05', '1949-09', { draw: AROUND_BERLIN, wikidata: 'Q15180', member: '' }],
+  ['United States of America', '1945-07', '1949-09', { draw: WEST_BERLIN, wikidata: 'Q30', member: '' }],
+  ['United Kingdom', '1945-07', '1949-09', { draw: BRITISH_SECTOR, wikidata: 'Q23666', member: '(British Empire)' }],
+  ['French Fourth Republic', '1945-08', '1949-09', { draw: FRENCH_SECTOR, wikidata: null, member: '(French Fourth Republic)' }], // the French sector, from August 1945
   // The occupiers' sectors, from the founding of the two German states (FRG May, GDR October 1949).
   ...['United States of America', 'United Kingdom', 'French Fourth Republic', 'French Fifth Republic', 'Union of Soviet Socialist Republics']
     .map((name) => [name, '1949-10', '1990-12', { parts: BERLIN_BOX, drop: true }]),

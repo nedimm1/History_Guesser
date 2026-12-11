@@ -34,8 +34,9 @@ export default [
   ['Vichy France', '1943-01', '1944-08', { draw: FRANCE, within: ['Vichy France', 1942] }],
   // Corsica: Italian-occupied from November 1942, freed by the Free French in October 1943.
   ['Free French', '1943-10', '1944-08', { draw: CORSICA }],
-  // The Provisional Government in liberated France (the source starts the Fourth Republic in 1945).
-  ['French Fourth Republic', '1944-09', '1944-12', { draw: FRANCE_AND_CORSICA, within: ['French Fourth Republic', 1945] }],
+  // The Provisional Government in liberated France (the source starts the Fourth Republic in 1945, and
+  // until May 1945 draws only scraps of it, leaving Paris German).
+  ['French Fourth Republic', '1944-09', '1945-04', { draw: FRANCE_AND_CORSICA, within: ['French Fourth Republic', 1945] }],
 
   // ── Italy, September 1943 – April 1945 ──
   // After the armistice (8 September 1943) the north was Mussolini's Italian Social Republic under
