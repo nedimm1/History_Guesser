@@ -13,19 +13,27 @@
 //
 // Run with: npm run data:modern   (downloads the source into data-src/ on first run, ~280 MB)
 import fs from 'fs'
+import path from 'path'
 import { createRequire } from 'module'
-import { geoArea } from 'd3-geo'
+import { geoArea, geoCentroid, geoContains } from 'd3-geo'
+import polylabel from 'polylabel'
+import { feature } from 'topojson-client'
 import mapshaper from 'mapshaper'
-import { MAX_YEAR, OHM_FROM } from '../src/chunks.js'
-import { monthIndex, withSpan } from '../src/dates.js'
+import { MAX_YEAR, OHM_FROM, chunkStart } from '../src/chunks.js'
+import { monthIndex, withSpan, rowStart, rowEnd } from '../src/dates.js'
 import { applyFixes, mergeSameRows } from './history-fixes.mjs'
 import MODERN_FIXES from './history-fixes/modern.mjs'
+import SYRIA_IRAQ_FRONTS from './history-fixes/fronts-syria-iraq.mjs'
+import MODERN_FRONTS from './history-fixes/fronts-modern.mjs'
 
 const osmtogeojson = createRequire(import.meta.url)('osmtogeojson')
 
 const OVERPASS = 'https://overpass-api.openhistoricalmap.org/api/interpreter'
 const SRC = 'data-src/ohm-modern.json'
-const OUT = `public/data/${OHM_FROM}.json`
+// For trying out fixes without touching the game's data: OHM_DRAFT=file.mjs adds that file's fixes
+// after modern.mjs, and OHM_OUT=path writes the result there instead.
+const OUT = process.env.OHM_OUT || `public/data/${OHM_FROM}.json`
+const DRAFT = process.env.OHM_DRAFT ? (await import(path.resolve(process.env.OHM_DRAFT))).default : []
 
 // Not real countries: test edits left in OHM, and a river condominium that has no land. Numbers
 // are OHM relation IDs: outdated versions of a country that a newer, better version replaces.
@@ -178,9 +186,51 @@ features.sort((a, b) => startOf(a) - startOf(b))
 
 // Breakaway states and occupied land (scripts/history-fixes/modern.mjs), drawn last so they sit on top.
 // Rows with the same name at the same time (the Islamic State's Syrian and Iraqi halves) become one.
-const fixed = await mergeSameRows(await applyFixes(features, MODERN_FIXES))
+const withFixes = await applyFixes(features, [...MODERN_FIXES, ...SYRIA_IRAQ_FRONTS, ...MODERN_FRONTS, ...DRAFT])
+renameAsIn1999(withFixes)
+const fixed = await mergeSameRows(withFixes)
 
-const tmp = 'data-src/ohm-modern.geojson'
+// OHM uses short names (India, Russia), Cliopatria official ones (Republic of India, Russian
+// Federation): left alone, every country would be renamed in January 2000, telling players the map
+// is from 2000 on. So each country OHM has in January 2000 takes the name it has in Cliopatria's
+// December 1999 map, for all its rows: the Cliopatria country covering the middle of its largest
+// piece (a point inside it), where one name contains the other (Costa Rica, Republic of Costa Rica) or SAME_COUNTRY
+// pairs them. Later names (Türkiye from 2022, Eswatini) are OHM's own and stay.
+function renameAsIn1999(rows) {
+  const SAME_COUNTRY = {
+    Greece: 'Third Hellenic Republic', France: 'French Fifth Republic', Argentina: 'Argentine Republic',
+    'South Korea': 'Republic of Korea', 'North Korea': "Democratic People's Republic of Korea",
+    'Ivory Coast': "Republic of Côte d'Ivoire", Switzerland: 'Swiss Confederation', Ireland: 'Éire',
+    'FYR Macedonia': 'Former Yugoslav Republic of Macedonia',
+  }
+  // Not renamed: OHM uses this name for the Taliban's state again from 2021, so Cliopatria's
+  // 'Taliban' takes it instead (scripts/history-fixes/1900-1999.mjs).
+  const KEEP = new Set(['Islamic Emirate of Afghanistan'])
+  const topo = JSON.parse(fs.readFileSync(`public/data/${chunkStart(OHM_FROM - 1)}.json`))
+  const t1999 = monthIndex(OHM_FROM - 1, 12)
+  const old = feature(topo, topo.objects.borders).features.filter((f) => f.geometry && rowStart(f.properties) <= t1999 && t1999 <= rowEnd(f.properties))
+  const km2 = (g) => { const a = geoArea(g); return (a > 2 * Math.PI ? 4 * Math.PI - a : a) * 6371 ** 2 }
+  const largest = (f) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates)
+    .map((c) => ({ type: 'Polygon', coordinates: c })).sort((a, b) => km2(b) - km2(a))[0]
+  const t2000 = monthIndex(OHM_FROM, 1)
+  const names = new Map()
+  for (const f of rows) {
+    const p = f.properties
+    if (rowStart(p) > t2000 || rowEnd(p) < t2000 || KEEP.has(p.Name) || names.has(p.Name)) continue
+    // Its centre, else a point surely inside it (a crescent's centre lies outside: Vietnam's in Laos).
+    const piece = largest(f)
+    for (const at of [geoCentroid(piece), polylabel(piece.coordinates, 0.01)]) {
+      const was = old.filter((o) => geoContains(o, at)).sort((a, b) => km2(a) - km2(b))[0]?.properties.Name
+      if (!was || was === p.Name) continue
+      const [a, b] = [p.Name.toLowerCase(), was.toLowerCase()]
+      if (SAME_COUNTRY[p.Name] === was || a.includes(b) || b.includes(a)) { names.set(p.Name, was); break }
+    }
+  }
+  for (const f of rows) if (names.has(f.properties.Name)) f.properties.Name = names.get(f.properties.Name)
+  console.log(`Named ${names.size} countries as in December ${OHM_FROM - 1}: ${[...names].map(([a, b]) => `${a} → ${b}`).join(', ')}`)
+}
+
+const tmp = `${OUT}.tmp.geojson`
 fs.writeFileSync(tmp, JSON.stringify({ type: 'FeatureCollection', features: fixed }))
 await mapshaper.runCommands(
   `-i ${tmp} -rename-layers borders -simplify 3% keep-shapes -filter-islands min-area=20km2 ` +

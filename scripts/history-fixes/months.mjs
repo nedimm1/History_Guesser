@@ -244,8 +244,6 @@ export default [
   ['1849-04', [17, 45.5, 23, 48.5], 'Hungary declares independence', 1849],
   ['1849-08', [17, 45.5, 23, 48.5], 'Hungary surrenders at Világos', 1850],
   ['1853-03', [111, 28, 122, 33], 'The Taiping take Nanjing'],
-  ['1861-02', [-92, 29, -80, 35], 'Confederate States of America formed'],
-  ['1865-04', [-92, 29, -80, 35], 'The Confederacy surrenders'],
   ['1861-09', [-66, -40, -57, -28], 'Battle of Pavón: Argentina reunited'],
   ['1870-09', [1, 47.5, 6, 50], 'German armies occupy northern France after Sedan'],
   ['1873-09', [1, 47.5, 6, 50], 'Last German troops leave France'],

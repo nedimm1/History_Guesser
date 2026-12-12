@@ -107,6 +107,7 @@ export default [
   ['Zimbabwe Rhodesia', 1980, 1982, { rename: 'Republic of Zimbabwe' }], // Zimbabwe independent April 1980
   ['Mujahideen', 1987, 1991, { rename: 'Republic of Afghanistan' }], // Najibullah's government held Kabul until April 1992
   ['Mujahideen', 1992, 1995, { rename: 'Islamic State of Afghanistan' }], // the mujahideen state 1992–96
+  ['Taliban', 1997, 1999, { rename: 'Islamic Emirate of Afghanistan' }], // proclaimed October 1997; OpenHistoricalMap's name from 2000
   ["People's Republic of Kampuchea", 1989, 1992, { rename: 'State of Cambodia' }], // renamed 1989
   ["People's Republic of Kampuchea", 1993, 1995, { rename: 'Kingdom of Cambodia' }], // monarchy restored Sept 1993
   ['Federated Republic of Germany', 1991, 2023, { rename: 'Federal Republic of Germany' }], // official name is 'Federal'

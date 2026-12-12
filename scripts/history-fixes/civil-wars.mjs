@@ -33,22 +33,6 @@ const EAST_SLAVONIA = [
   [18.78, 45.53], [18.6, 45.6],
 ]
 
-// Spain. South-western Andalusia and Extremadura, Nationalist from the first weeks (Seville, Cádiz, Córdoba, Granada, Badajoz, Toledo).
-const SPAIN_SW = [
-  [-7.6, 35.9], [-7.6, 39.6], [-5.6, 39.6], [-4.9, 39.95], [-4.0, 39.95], [-4.0, 39.75], [-5.0, 39.45], [-5.4, 38.95], [-5.9, 38.9], [-5.9, 38.4],
-  [-5.3, 38.1], [-4.75, 37.95], [-4.4, 37.75], [-4.3, 37.45], [-3.9, 37.35], [-3.45, 37.3], [-3.45, 35.9],
-]
-// The Republic's northern strip (Asturias, Santander, Biscay), lost by October 1937.
-const SPAIN_NORTH = [[-9.5, 42.6], [-1.5, 42.6], [-1.5, 44.3], [-9.5, 44.3]]
-// What the Republic held after the Nationalists reached the sea in April 1938: Madrid to Valencia and Almería…
-const SPAIN_CENTRE = [
-  [-3.78, 40.5], [-3.3, 41.0], [-2.5, 40.95], [-1.9, 40.6], [-1.3, 40.25], [-0.9, 40.0], [-0.4, 39.95], [0.3, 39.9], [0.5, 39.0], [0.0, 37.5],
-  [-2.0, 36.3], [-3.4, 36.5], [-3.4, 36.7], [-3.3, 37.3], [-3.9, 37.7], [-4.6, 38.0], [-5.0, 38.6], [-5.0, 39.3], [-4.3, 39.6], [-3.95, 39.85], [-3.8, 40.1],
-]
-// …and Catalonia behind the Ebro and the Segre, until January–February 1939.
-const CATALONIA = [[0.3, 40.55], [0.35, 41.0], [0.5, 41.4], [0.85, 41.6], [0.95, 42.2], [0.75, 42.75], [3.5, 42.9], [3.5, 40.5]]
-const IBERIA = [-10, 35.9, 3.4, 44] // the mainland (not the Balearics, Canaries or Morocco)
-const SPAIN = ['Francoist Spain', 1940]
 // Katanga province, and the former Eastern Region of Nigeria with the Igbo heartland Biafra was reduced to.
 const KATANGA = [[21.75, -13.7], [21.75, -10.3], [22.4, -9.6], [23.6, -8.5], [24.3, -7.3], [25.0, -6.3], [26.0, -5.4], [27.6, -4.9], [29.6, -4.7], [30.9, -5.0], [31.0, -8.6], [30.0, -13.7]]
 const BIAFRA = [[6.72, 6.7], [6.6, 5.3], [6.4, 4.6], [6.0, 4.2], [7.0, 4.0], [8.6, 4.3], [9.6, 5.5], [9.6, 6.9], [8.9, 7.0], [7.6, 7.05], [6.9, 6.95]]
@@ -103,20 +87,10 @@ export default [
   ['Republic of Croatia', '1995-08', '1998-01', { draw: EAST_SLAVONIA, within: ['Republic of Croatia', 1996], as: 'Eastern Slavonia, Baranja and Western Syrmia', wikidata: null, member: '' }], // Serb-held, under the UN from 1996; handed back to Croatia 15 January 1998
 
   // ── Spanish Civil War, July 1936 – March 1939 ──
-  // The source has both sides from January 1936 with one front for the whole war (the Republic
-  // holding Seville and the north to the end), then all of Spain Francoist from January 1939.
+  // The source has both sides from January 1936; the rising began in July. The war itself, month by
+  // month, is drawn in fronts-spain.mjs.
   ['Spanish Nationalists', '1936-01', '1936-06', { drop: true }], // the rising began 17 July 1936
   ['Second Spanish Republic', '1936-01', '1936-06', { restore: 1935 }],
-  ['Second Spanish Republic', '1936-07', '1938-12', { draw: SPAIN_SW, sea: true, eraseFrom: ['Second Spanish Republic'] }],
-  // Spanish Morocco, the Canaries and the colonies were Nationalist from the start.
-  ...[[-19, 27, -13, 30], [-18, 20, -1, 35.89], [5, -2, 12, 4]].map((box) => ['Second Spanish Republic', '1936-07', '1938-12', { parts: box, drop: true }]),
-  ['Second Spanish Republic', '1937-11', '1938-12', { draw: SPAIN_NORTH, sea: true, eraseFrom: ['Second Spanish Republic'] }], // Gijón fell 21 October 1937
-  ['Second Spanish Republic', '1938-04', '1938-12', { parts: IBERIA, drop: true }], // the Nationalists reached the sea at Vinaròs, 15 April 1938
-  ['Second Spanish Republic', '1938-04', '1939-03', { draw: SPAIN_CENTRE, within: SPAIN, wikidata: null, member: '' }], // Madrid fell 28 March 1939
-  ['Second Spanish Republic', '1938-04', '1939-01', { draw: CATALONIA, within: SPAIN, wikidata: null, member: '' }], // Barcelona fell 26 January 1939
-  // The Nationalists hold the rest: one territory, whatever the Republic has left.
-  ['Spanish Nationalists', '1936-07', '1938-12', { parts: IBERIA, drop: true }],
-  ['Francoist Spain', '1936-07', '1938-12', { restore: 1940, under: true, as: 'Spanish Nationalists' }],
 
   // ── Indochina, 1953–1955 ──
   // The source keeps French Indochina whole until 1956.

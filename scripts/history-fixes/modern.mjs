@@ -57,18 +57,11 @@ const NORTH_EAST_2022 = [
   [34.7, 50.85], [34.75, 50.98], [34.9, 50.98], [34.95, 50.8], [35.2, 50.35], // around Sumy
   [35.6, 50.4], [35.6, 52.6],
 ]
-const FRONT_2023 = [ // Bakhmut taken in May 2023, Marinka in December
-  [38.6, 50.6], [38.05, 49.95], [38.0, 49.6], [38.05, 49.35], [38.12, 49.05], [38.12, 48.85], [37.93, 48.6],
-  [37.9, 48.35], [37.8, 48.16], [37.62, 48.04], [37.45, 47.95], [37.4, 47.75], [36.9, 47.62], [36.4, 47.5],
-  [35.9, 47.42],
-]
-const FRONT_2024 = [ // Avdiivka (Feb), Vuhledar (Oct), Selydove (Oct) taken; Kurakhove and Pokrovsk's approaches
-  [38.6, 50.6], [37.95, 49.95], [37.75, 49.7], [37.9, 49.4], [38.05, 49.1], [38.05, 48.85], [37.88, 48.6],
-  [37.78, 48.42], [37.4, 48.3], [37.25, 48.15], [37.2, 47.95], [37.12, 47.78], [36.85, 47.75], [36.4, 47.5],
-  [35.9, 47.42],
-]
 
 export default [
+  // OHM gives Yemen the United Arab Emirates’ Wikidata ID (Q878), and so its flag.
+  ['Yemen', 2000, 2024, { rename: 'Yemen', wikidata: 'Q805' }],
+
   // --- Ukraine ---
   // OHM keeps Crimea in Ukraine's shape after Russia's 2014 annexation and relies on drawing order;
   // cut it out so Russia's Crimea is the only one, whatever order the shapes end up in.
@@ -93,13 +86,6 @@ export default [
   ['Russian-occupied Ukraine', '2022-10', '2022-10', { within: UA, member: '(Russia)', wikidata: null, draw: [...FRONT_2022, ...RIGHT_BANK_OCT, ...SOUTH_COAST, ...FAR_EAST] }],
   // Kherson retaken (11 November): the Dnipro is the line.
   ['Russian-occupied Ukraine', '2022-11', 2022, { within: UA, member: '(Russia)', wikidata: null, draw: [...FRONT_2022, ...DNIPRO, ...SOUTH_COAST, ...FAR_EAST] }],
-  ['Russian-occupied Ukraine', 2023, 2023, { within: UA, member: '(Russia)', wikidata: null, draw: [...FRONT_2023, ...DNIPRO, ...SOUTH_COAST, ...FAR_EAST] }],
-  ['Russian-occupied Ukraine', 2024, 2024, { within: UA, member: '(Russia)', wikidata: null, draw: [...FRONT_2024, ...DNIPRO, ...SOUTH_COAST, ...FAR_EAST] }],
-  // Ukraine's incursion into Kursk oblast (6 August 2024): the land around Sudzha it still held at
-  // the end of the year (retaken by Russia in March 2025).
-  ['Ukrainian-occupied Kursk', '2024-08', 2024, { within: ['Russia', 2020], member: '(Ukraine)', wikidata: null, draw: [
-    [34.95, 51.2], [35.05, 51.38], [35.3, 51.45], [35.5, 51.36], [35.58, 51.2], [35.45, 51.0], [35.2, 51.0],
-  ] }],
 
   // --- Breakaway states holding their land throughout 2000–2024 ---
   ['Turkish Republic of Northern Cyprus', 2000, 2024, { within: ['Cyprus', 2000], wikidata: 'Q23681', draw: [ // north of the Green Line (1974)
@@ -151,8 +137,9 @@ export default [
   ['Iraq', '2003-04', '2004-06', { rename: 'Coalition Provisional Authority', member: '(United States)' }],
 
   // --- Civil wars, 2000–2024 ---
-  // One fixed shape per phase, as for Ukraine: who held what for most of that phase, not the front
-  // month by month. All are drawn inside their country (src/breakaways.js: dotted outline).
+  // One fixed shape per phase. The wars whose fronts moved month by month (Ukraine from 2023, Syria
+  // and Iraq, Yemen, Somalia, Libya) are drawn in fronts-syria-iraq.mjs and fronts-modern.mjs.
+  // Civil-war sides are drawn in their own colours (src/breakaways.js).
   // Afghanistan: OHM ends the Taliban's first emirate in 2000 and leaves 2001 blank until the
   // interim government (December 2001).
   ['Islamic Emirate of Afghanistan', 2000, 2000, { extend: '2001-11' }],
@@ -173,26 +160,6 @@ export default [
   ['Tamil Eelam', 2000, 2008, { within: ['Sri Lanka', 2005], wikidata: null, draw: [
     [79.95, 9.0], [80.05, 9.45], [80.3, 9.62], [80.6, 9.5], [81.2, 9.3], [81.2, 8.7], [80.9, 8.85], [80.5, 8.85], [80.1, 8.8], [79.95, 8.85],
   ] }],
-  // Somalia: the Islamic Courts Union took Mogadishu (June 2006) and most of the south until
-  // Ethiopia's intervention drove it out (late December 2006). After Ethiopia left (January 2009),
-  // al-Shabaab held most of the south and centre, Mogadishu included, until it pulled out of the
-  // capital (August 2011); it then lost Baidoa, Afgoye, Merca and Kismayo (September 2012), and has
-  // held the Jubba valley and the countryside of Bay and Lower Shabelle since.
-  ['Islamic Courts Union', '2006-06', '2006-11', { within: ['Somalia', 2005], wikidata: null, draw: [
-    [41.0, -1.7], [41.0, 2.0], [42.3, 2.3], [43.2, 2.4], [43.9, 2.9], [44.2, 3.8], [45.2, 4.9], [46.3, 4.9], [47.4, 4.9],
-    [48.5, 3.5], [43.0, -2.2],
-  ] }],
-  ['Al-Shabaab', '2009-02', '2011-07', { within: ['Somalia', 2005], wikidata: null, draw: [
-    [41.0, -1.7], [41.0, 2.8], [41.9, 3.9], [42.8, 4.25], [43.9, 4.6], [45.2, 4.9], [46.3, 4.9], [47.0, 4.4], [48.0, 3.0],
-    [43.0, -2.2],
-  ] }],
-  ['Al-Shabaab', '2011-08', '2012-09', { within: ['Somalia', 2005], wikidata: null, draw: [
-    [41.0, -1.7], [41.0, 2.6], [42.6, 3.6], [43.4, 3.3], [44.3, 2.6], [45.0, 2.05], [45.1, 1.6], [44.0, 0.5], [42.5, -1.0], [41.5, -1.9],
-  ] }],
-  ['Al-Shabaab', '2012-10', 2024, { within: ['Somalia', 2005], wikidata: null, draw: [
-    [41.5, 0.0], [41.9, 1.5], [42.4, 2.6], [43.3, 3.0], [44.2, 2.4], [44.8, 1.85], [44.6, 1.5], [43.0, 0.4], [42.75, -0.1],
-    [42.3, -0.45], [41.8, -0.6],
-  ] }],
   // Ivory Coast: the rebel north, from the September 2002 mutiny to Gbagbo's fall in April 2011.
   ['Forces Nouvelles', '2002-09', '2011-03', { within: ['Ivory Coast', 2005], wikidata: null, draw: [
     [-8.8, 7.0], [-7.4, 7.0], [-6.6, 7.3], [-5.6, 7.35], [-4.5, 7.6], [-3.6, 7.95], [-3.1, 8.3], [-2.3, 8.5], [-2.3, 11], [-8.8, 11],
@@ -201,83 +168,8 @@ export default [
   ['Azawad', '2012-04', '2012-12', { within: ['Mali', 2010], wikidata: null, draw: [
     [-6.0, 15.6], [-4.6, 15.4], [-3.6, 15.1], [-2.6, 14.8], [-1.0, 14.9], [0.5, 14.9], [4.5, 15], [4.5, 25.5], [-6.6, 25.5], [-5.6, 16.5],
   ] }],
-  // Yemen: the Houthis took Sanaa in September 2014 and have held the north-western highlands and the Red Sea coast since.
-  ['Houthi-held Yemen', '2014-09', 2024, { within: ['Yemen', 2010], wikidata: null, draw: [
-    [42.4, 16.4], [42.8, 16.4], [43.3, 17.5], [44.6, 17.5], [45.4, 17.3], [45.2, 16.0], [45.0, 15.4], [45.4, 14.6], [45.5, 14.0], [45.2, 13.9],
-    [44.6, 13.75], [44.2, 13.6], [43.6, 13.6], [43.3, 13.9], [43.25, 14.1], [42.5, 14.0],
-  ] }],
-  // Libya: two governments from August 2014 until the unity government of March 2021. Haftar's
-  // side held the east, and from early 2019 the south and centre as well.
-  ['Libya (Tobruk government)', '2014-08', '2019-01', { within: ['Libya', 2010], wikidata: null, draw: [
-    [18.0, 32.2], [18.0, 27.0], [19.0, 22.5], [20.0, 21.0], [25.2, 19.0], [25.2, 32.2],
-  ] }],
-  ['Libya (Tobruk government)', '2019-02', '2021-02', { within: ['Libya', 2010], wikidata: null, draw: [
-    [16.0, 32.2], [16.0, 31.3], [15.5, 30.5], [14.5, 29.8], [13.0, 30.5], [11.5, 30.6], [10.0, 30.3], [10.0, 29.5], [9.0, 29.0], [9.0, 24],
-    [11.9, 23.0], [14.2, 22.0], [16, 22.8], [24.0, 19.0], [25.2, 19.0], [25.2, 32.2],
-  ] }],
-  // Syria: the opposition's north-west (Idlib, then the Turkish-backed north of Aleppo) from 2015
-  // until it took Damascus in December 2024. (Its other pockets, lost by 2018, are not drawn.)
-  ['Syrian opposition', '2015-04', '2024-11', { within: ['Syrian Arab Republic', 2010], wikidata: null, draw: [
-    [36.15, 35.8], [36.6, 35.72], [36.9, 35.85], [36.85, 36.1], [36.9, 36.25], [37.0, 36.4], [37.35, 36.45], [37.55, 36.4], [37.8, 36.5],
-    [38.0, 36.7], [38.0, 37.0], [36.0, 37.2], [36.0, 36.0],
-  ] }],
-  // The Islamic State, across Syria and Iraq: from the fall of Mosul (June 2014) to the fall of
-  // Baghuz (March 2019), shrinking year by year. Drawn as a state of its own (its own colour, not
-  // inside Syria and Iraq), as it ruled its land; the two halves are merged into one territory.
-  ...[['Syrian Arab Republic', 2010], ['Iraq', 2010]].flatMap((country) => [
-    ['Islamic State', '2014-06', 2015, { within: country, wikidata: ISIS, draw: [
-      [37.45, 36.65], [38.95, 36.7], [39.3, 36.55], [39.9, 36.3], [40.5, 36.25], [41.0, 36.35], [41.6, 36.55], [42.4, 36.75], [42.82, 36.63],
-      [43.35, 36.55], [43.5, 36.0], [43.9, 35.6], [44.1, 35.2], [44.2, 34.7], [44.0, 34.3], [43.75, 34.35], [43.6, 34.15], [43.9, 33.75],
-      [44.0, 33.4], [43.7, 33.15], [43.0, 33.1], [42.0, 32.9], [40.3, 32.8], [39.2, 33.2], [38.6, 33.9], [37.9, 34.3], [37.6, 34.9],
-      [37.5, 35.5], [37.45, 35.95], [37.55, 36.2], [37.35, 36.45],
-    ] }],
-    ['Islamic State', 2016, 2016, { within: country, wikidata: ISIS, draw: [
-      [37.5, 36.35], [38.1, 36.3], [38.6, 36.2], [39.3, 36.3], [40.0, 36.0], [40.6, 35.8], [41.2, 36.0], [41.9, 36.1], [42.5, 36.5],
-      [42.9, 36.6], [43.35, 36.5], [43.45, 36.0], [43.7, 35.7], [44.05, 35.3], [44.0, 35.0], [43.4, 34.9], [42.6, 35.0], [42.5, 34.3],
-      [41.9, 34.2], [41.5, 33.9], [40.8, 33.7], [39.8, 34.0], [38.9, 34.3], [38.4, 35.0], [37.9, 35.5], [37.7, 36.0],
-    ] }],
-    ['Islamic State', 2017, '2017-06', { within: country, wikidata: ISIS, draw: [
-      [38.5, 36.05], [39.3, 36.15], [40.0, 35.9], [40.7, 35.6], [41.3, 35.9], [42.0, 36.2], [42.5, 36.5], [43.05, 36.45], [43.2, 36.0],
-      [43.4, 35.6], [44.0, 35.35], [44.0, 35.05], [43.4, 35.0], [42.6, 34.9], [42.3, 34.4], [41.6, 34.1], [41.0, 33.9], [40.2, 34.1],
-      [39.4, 34.5], [38.9, 35.1], [38.5, 35.6],
-    ] }],
-    // After Mosul (10 July): the Euphrates valley from Ma'adan to Rawa, the desert south of it, and Hawija.
-    ['Islamic State', '2017-07', '2017-09', { within: country, wikidata: ISIS, draw: [
-      [39.3, 35.75], [39.6, 35.55], [40.1, 35.35], [40.5, 35.1], [40.95, 34.75], [41.4, 34.6], [42.0, 34.55], [42.35, 34.35],
-      [42.1, 34.15], [41.4, 34.15], [40.8, 34.2], [40.0, 34.4], [39.3, 34.6], [38.7, 34.9], [38.6, 35.3], [38.9, 35.6],
-    ] }],
-    // October: Raqqa (17 October), Mayadin and Hawija lost; Deir ez-Zor's countryside down to al-Qaim and Rawa.
-    ['Islamic State', '2017-10', '2017-10', { within: country, wikidata: ISIS, draw: [
-      [40.3, 35.2], [40.5, 35.1], [40.95, 34.75], [41.4, 34.6], [42.0, 34.55], [42.35, 34.35], [42.1, 34.15], [41.4, 34.15],
-      [40.8, 34.25], [40.3, 34.6], [39.95, 34.95],
-    ] }],
-  ]),
-  ['Islamic State', '2017-07', '2017-09', { within: ['Iraq', 2010], wikidata: ISIS, draw: [ // Hawija, retaken 5 October
-    [43.35, 35.55], [43.75, 35.65], [44.1, 35.45], [44.05, 35.2], [43.6, 35.1], [43.3, 35.3],
-  ] }],
   // In Libya it held Sirte and the coast around it from mid-2015 until the 2016 battle for Sirte.
   ['Islamic State', '2015-06', '2016-05', { within: ['Libya', 2010], wikidata: ISIS, draw: [
     [15.5, 31.6], [16.3, 31.5], [17.2, 31.3], [18.4, 31.0], [18.4, 30.7], [17.5, 30.6], [16.6, 30.75], [15.8, 30.95], [15.4, 31.25],
-  ] }],
-  // The Kurdish-led north-east: the border strip from Kobani to the Tigris while the Islamic State
-  // held the Euphrates, then everything north-east of the river.
-  ['North and East Syria', 2016, '2017-10', { within: ['Syrian Arab Republic', 2010], wikidata: null, draw: [
-    [38.0, 36.3], [38.6, 36.2], [39.3, 36.3], [40.0, 36.0], [40.6, 35.8], [41.2, 36.0], [41.9, 36.1], [42.5, 36.5], [42.5, 37.4], [38.0, 37.0],
-  ] }],
-  ['North and East Syria', '2017-11', 2024, { within: ['Syrian Arab Republic', 2010], wikidata: null, draw: [
-    [38.0, 37.0], [38.0, 36.83], [37.75, 36.75], [37.8, 36.35], [38.2, 36.3], [38.5, 35.8], [39.0, 35.9], [39.8, 35.7], [40.15, 35.35],
-    [40.45, 35.0], [40.92, 34.45], [41.3, 34.3], [41.5, 34.5], [42.6, 37.5], [38.0, 37.2],
-  ] }],
-  // The Islamic State's last pocket, on the Euphrates' east bank from Hajin to Baghuz (Hajin fell in
-  // December 2018, Baghuz on 23 March 2019), and Raqqa, besieged from June until 17 October 2017.
-  // After the north-east above, which would otherwise cover them.
-  ['Islamic State', '2017-11', '2018-11', { within: ['Syrian Arab Republic', 2010], wikidata: ISIS, draw: [
-    [40.55, 34.88], [40.8, 34.78], [40.98, 34.55], [40.93, 34.42], [40.7, 34.5], [40.5, 34.75],
-  ] }],
-  ['Islamic State', '2018-12', '2019-02', { within: ['Syrian Arab Republic', 2010], wikidata: ISIS, draw: [
-    [40.78, 34.62], [40.98, 34.52], [40.93, 34.42], [40.75, 34.5],
-  ] }],
-  ['Islamic State', '2017-07', '2017-09', { within: ['Syrian Arab Republic', 2010], wikidata: ISIS, draw: [
-    [38.92, 35.92], [39.08, 35.92], [39.08, 35.99], [38.92, 35.99],
   ] }],
 ]

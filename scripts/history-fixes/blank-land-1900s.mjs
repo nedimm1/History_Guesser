@@ -18,7 +18,6 @@ export default [
   ['Republic of China', 1917, 1928, { restore: 1915, under: true }],
   // September 1945 – 1946: after Japan's surrender the source leaves North China blank, where the
   // Communists held the countryside and the Nationalists the cities and railways.
-  ['Communist Party of China', '1945-09', 1946, { restore: 1947, under: true }],
   ['Republic of China', '1945-09', 1946, { restore: 1947, under: true }],
 
   // Outer Mongolia, 1920–21: left out by the source. Chinese troops occupied it from late 1919
@@ -55,7 +54,6 @@ export default [
   ['Nazi Germany', '1944-01', '1944-06', { draw: [[-2, 48.6], [1.5, 48.6], [1.5, 49.8], [-2, 49.8]], under: true }], // Lower Normandy and the Cotentin, until D-Day
   ['French Fourth Republic', '1944-07', '1945-01', { draw: [[-2, 48.6], [1.5, 48.6], [1.5, 49.8], [-2, 49.8]], under: true }],
   ['Nazi Germany', '1944-08', '1944-09', { draw: [[22.5, 39.9], [24.5, 39.9], [24.5, 40.9], [22.5, 40.9]], under: true }], // Chalkidiki, until the Germans left Greece (October 1944)
-  ['Italian Social Republic', '1943-10', '1945-04', { draw: [[7.5, 43.7], [10.2, 43.7], [10.2, 44.7], [7.5, 44.7]], under: true }], // Liguria
   ['French Fourth Republic', '1945-01', '1945-01', { draw: [[8.45, 41.3], [9.7, 41.3], [9.7, 43.1], [8.45, 43.1]], under: true }], // Corsica
   ['Kingdom of Greece', 1946, 1948, { restore: 1949, under: true }], // Thessaly and Epirus, left out during the civil war
 ]

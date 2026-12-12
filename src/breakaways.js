@@ -22,7 +22,7 @@ const BREAKAWAYS = [
   [/^Republic of Artsakh$/, /Azerbaijan$/],
   [/Northern Cyprus$|^Turkish Federated State of Cyprus$/, /Cyprus$/],
   // Autonomous regions.
-  [/^Iraqi Kurdistan$/, /^Iraq$/],
+  [/^Iraqi Kurdistan$/, /^Iraq$|^Iraqi Republic$/],
   [/^Azerbaijan People's Government$|^Republic of Mahabad$/, /^Pahlavi Dynasty$/], // Soviet-backed, 1945–46
 ]
 

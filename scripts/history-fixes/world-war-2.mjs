@@ -15,7 +15,6 @@ const FRANCE_AND_CORSICA = [[-5.5, 41.3], [9.7, 41.3], [9.7, 51.5], [-5.5, 51.5]
 const LIBYA = [[9.3, 33.3], [25, 33.3], [25, 19.5], [9.3, 19.5]]
 // Libya's land border with Tunisia, for cutting Germany out of Libya without touching Tunisia.
 const LIBYA_NOT_TUNISIA = [[11.55, 33.3], [25, 33.3], [25, 19.5], [9.3, 19.5], [9.3, 30.2], [10.2, 30.9], [10.0, 31.6], [11.55, 32.6]]
-const TUNISIA_NORTH = [[7.5, 37.6], [11.5, 37.6], [11.5, 33.5], [7.5, 33.5]]
 // Western New Guinea (Dutch New Guinea), to the border with Papua at 141°E.
 const WEST_NEW_GUINEA = [[130.5, 0], [141.02, 0], [141.02, -9.2], [130.5, -9.2]]
 
@@ -67,25 +66,12 @@ export default [
   // until May 1945 draws only scraps of it, leaving Paris German).
   ['French Fourth Republic', '1944-09', '1945-04', { draw: FRANCE_AND_CORSICA, within: ['French Fourth Republic', 1945] }],
 
-  // ── Italy, September 1943 – April 1945 ──
-  // After the armistice (8 September 1943) the north was Mussolini's Italian Social Republic under
-  // German occupation, the south the Kingdom of Italy with the Allies. The source draws the north as
-  // Germany and leaves the south blank.
-  ['Kingdom of Italy', '1943-10', '1945-04', { restore: 1945, within: ['Nazi Germany', 1944], as: 'Italian Social Republic', member: '', wikidata: null }],
-  ['Kingdom of Italy', '1943-10', '1945-04', { restore: 1945, under: true }],
-
   // ── Libya ──
   // An Italian colony until the Allies took Tripoli (January 1943); then under British military
   // administration until independence (December 1951). The source leaves Cyrenaica blank from 1941.
   // The source draws Tripolitania as German in 1942–43: the Afrika Korps fought there, but Libya
   // was Italian until the Allies took it.
   ['Nazi Germany', '1941-01', 1943, { draw: LIBYA_NOT_TUNISIA, eraseFrom: ['Nazi Germany'], sea: true }],
-  // Tunisia: the Axis held the north from November 1942 until it surrendered on 13 May 1943; the
-  // source keeps it German until the end of 1943.
-  ['Nazi Germany', '1943-01', '1943-04', { draw: TUNISIA_NORTH, under: true }], // Cap Bon, blank in the source
-  ['Nazi Germany', '1943-05', 1943, { draw: TUNISIA_NORTH, eraseFrom: ['Nazi Germany'], sea: true }],
-  ['French Africa', '1943-05', 1943, { draw: TUNISIA_NORTH, under: true, member: '(Vichy France)' }],
-  ['Italian Africa', '1941-01', '1942-12', { draw: LIBYA, under: true }],
   // Tripoli fell on 23 January 1943 and the Fezzan to the Free French that month; the source keeps
   // Italian Libya for all of 1943.
   ['Italian Africa', 1943, 1943, { drop: true }],

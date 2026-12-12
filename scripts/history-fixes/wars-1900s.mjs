@@ -64,8 +64,6 @@ const LEBANON_ZONE = [[35.1, 33.08], [35.2, 33.2], [35.4, 33.3], [35.55, 33.45],
 const OGADEN = [[41.6, 9.1], [42.5, 9.45], [43.4, 9.8], [45, 9], [48, 8], [48, 4], [41.9, 3.9], [40.5, 4.2], [40.0, 5.5], [40.8, 7.0], [41.5, 8.3]]
 // The Falkland Islands (the source has West Falkland only, and from 1833 on).
 const FALKLANDS = [[-61.5, -50.9], [-57.5, -50.9], [-57.5, -52.5], [-61.5, -52.5]]
-// Singapore island.
-const SINGAPORE = [[103.55, 1.15], [104.15, 1.15], [104.15, 1.47], [103.55, 1.47]]
 
 // WWI. The corner of Belgium behind the Yser that the Belgian army held all war.
 const YSER = [[2.5, 51.1], [2.75, 51.15], [2.86, 51.03], [2.95, 50.85], [2.92, 50.72], [2.55, 50.75]]
@@ -203,11 +201,6 @@ const TRANSNISTRIA = [
 // Yugoslavia freed by the Partisans and the Red Army by the end of 1944: Serbia, the Banat and Bačka, Macedonia, Montenegro.
 const YUGOSLAVIA_EAST = [[18.8, 46.2], [23.1, 46.2], [23.1, 40.8], [18.4, 41.8], [18.5, 42.5], [19.0, 43.0], [19.3, 43.6], [19.3, 44.5], [19.1, 45.0], [19.0, 45.4]]
 
-// Italy: the Allies hold the land south of the line (after Rome, June 1944; the Arno, August; the Gothic Line, September 1944 – April 1945).
-const ITALY_SOUTH = (line) => [[6, 36], [19, 36], ...line]
-const ROME_LINE = [[19, 42.0], [13.5, 43.55], [12.1, 43.15], [10.75, 42.92], [6, 42.9]]
-const ARNO_LINE = [[19, 43.0], [12.9, 43.92], [12.3, 43.7], [11.3, 43.8], [10.3, 43.75], [6, 43.7]]
-const GOTHIC_LINE = [[19, 43.5], [12.3, 44.5], [11.9, 44.3], [11.3, 44.25], [10.8, 44.15], [10.2, 44.05], [9.9, 44.05], [6, 44.0]]
 
 // The Western Front. The southern Netherlands (from September 1944); the east and north (April
 // 1945; Holland itself held out until 5 May). Germany west of the Rhine (March 1945), and to the Elbe
@@ -225,20 +218,9 @@ const GERMANY_APR_1945 = [
   [12.9, 51.2], [12.7, 50.6], [12.3, 50.2], [13.0, 49.3], [13.8, 48.5], [12.5, 48.0], [12.0, 47.7], [10.5, 47.5], [9.5, 47.5],
 ]
 
-// The Pacific. Leyte and Samar (from October 1944), central Luzon (January 1945), and the
-// Philippines (Manila, March 1945). Burma still Japanese in early 1945 (before Mandalay) and in March–
-// April (before Rangoon, 3 May). The southern Ryukyus, handed back to Japan on 15 May 1972.
-const LEYTE = [[124.2, 9.9], [125.9, 9.9], [125.9, 12.7], [124.2, 12.7]]
-const CENTRAL_LUZON = [[119.8, 15.0], [120.5, 16.3], [121.2, 16.0], [121.2, 14.8], [120.5, 14.4]]
-const PHILIPPINES = [[116, 4.5], [127, 4.5], [127, 21.5], [116, 21.5]]
-const BURMA_JAN_1945 = [[93.5, 22.5], [101, 22.5], [101, 9.5], [97.5, 9.5], [94.0, 16.0], [93.5, 19.0], [94.2, 21.0]]
-const BURMA_MAR_1945 = [[94.0, 20.3], [96.5, 20.5], [97.5, 21.5], [99, 22.0], [101, 22.0], [101, 9.5], [97.5, 9.5], [94.0, 16.0]]
+// The southern Ryukyus, handed back to Japan on 15 May 1972.
 const RYUKYU = [[122.9, 24.0], [131.4, 24.0], [131.4, 27.9], [122.9, 27.9]]
 
-// Manchuria after the Soviets left (May 1946): the Nationalists in the south (Shenyang, Changchun),
-// the Communists in the north (Harbin), until the Liaoshen campaign (November 1948).
-const SOUTH_MANCHURIA = [[118.5, 40.0], [119.5, 42.5], [122.5, 43.5], [124.0, 44.6], [126.0, 44.7], [127.2, 44.0], [128.2, 43.3], [128.5, 42.2], [125.0, 40.0], [121.0, 38.6], [118.5, 39.0]]
-const MANCHURIA = [[115, 38.5], [136, 38.5], [136, 54], [115, 54]]
 // The Soviet-backed Azerbaijan People's Government (Tabriz) and Republic of Mahabad, 1945–46.
 const IRANIAN_AZERBAIJAN = [[44.0, 39.4], [48.0, 39.7], [48.4, 38.4], [48.9, 38.4], [49.0, 37.6], [48.6, 36.8], [48.3, 36.2], [47.2, 36.3], [46.5, 36.9], [45.5, 37.3], [44.8, 37.5], [44.0, 38.0]]
 const MAHABAD = [[45.4, 37.2], [46.0, 37.2], [46.5, 36.85], [46.3, 36.3], [45.6, 36.3], [45.2, 36.6]]
@@ -322,9 +304,7 @@ const FIXES = [
   // ── Falklands War ──
   ['British Colonial Empire', 1833, 1999, { draw: FALKLANDS, under: true, member: '(British Empire)', wikidata: null }],
   ['Argentine Republic', '1982-04', '1982-05', { draw: FALKLANDS, wikidata: Q.argentina, member: '' }], // invaded 2 April, surrendered 14 June 1982
-
-  // ── Singapore and Okinawa ──
-  ['Empire of Japan', '1942-02', '1945-08', { draw: SINGAPORE, wikidata: Q.japan, member: '' }], // fell 15 February 1942
+  // ── Okinawa ──
   ['Japan', '1972-05', '1972-12', { draw: RYUKYU, wikidata: Q.japanPostwar, member: '' }],
 
   // ── World War I ──
@@ -388,10 +368,6 @@ const FIXES = [
   ['Kingdom of Greece', '1944-10', '1945-04', { restore: 1945 }], // Athens freed 12 October 1944
   ['Socialist Federal Republic of Yugoslavia', '1944-10', '1945-04', { draw: YUGOSLAVIA_EAST, within: ['Socialist Federal Republic of Yugoslavia', 1946], ...occupied('Yugoslav Partisans', Q.yugoslavPartisans) }], // Belgrade freed 20 October 1944
 
-  // ── World War II: Italy ──
-  ['Kingdom of Italy', '1944-06', '1944-07', { draw: ITALY_SOUTH(ROME_LINE), within: ['Kingdom of Italy', 1945] }], // Rome freed 4 June 1944
-  ['Kingdom of Italy', '1944-08', '1944-08', { draw: ITALY_SOUTH(ARNO_LINE), within: ['Kingdom of Italy', 1945] }], // Florence, 4 August
-  ['Kingdom of Italy', '1944-09', '1945-04', { draw: ITALY_SOUTH(GOTHIC_LINE), within: ['Kingdom of Italy', 1945] }],
 
   // ── World War II: the Western Front ──
   ['Kingdom of Belgium', '1944-09', '1945-04', { restore: 1946 }], // Brussels freed 3 September 1944
@@ -401,22 +377,7 @@ const FIXES = [
   ...[['United Kingdom', '1945-03'], ['United States of America', '1945-03'], ['French Fourth Republic', '1945-03']]
     .map(([zone, from]) => [zone, from, from, { draw: RHINE_WEST, within: [zone, 1945] }]),
   ...['United Kingdom', 'United States of America', 'French Fourth Republic'].map((zone) => [zone, '1945-04', '1945-04', { draw: GERMANY_APR_1945, within: [zone, 1945] }]), // the 1945 zones (from 1946 the source draws the British zone as American too)
-  // The Americans took Leipzig and Thuringia, in the later Soviet zone, and handed them over in July 1945.
-  ['Union of Soviet Socialist Republics', '1945-04', '1945-06', { draw: GERMANY_APR_1945, within: ['Union of Soviet Socialist Republics', 1946], ...occupied('United States of America', Q.usa) }],
-
-  // ── World War II: Asia and the Pacific ──
-  ['United States of America', '1944-11', '1945-02', { draw: LEYTE, within: ['United States of America', 1946] }], // landed on Leyte 20 October 1944
-  ['United States of America', '1945-01', '1945-02', { draw: CENTRAL_LUZON, within: ['United States of America', 1946] }], // Lingayen Gulf, 9 January 1945
-  ['United States of America', '1945-03', '1945-04', { draw: PHILIPPINES, within: ['United States of America', 1946] }], // Manila taken 3 March 1945
-  // Indochina: Vichy France ran it beside the Japanese army until Japan's coup of 9 March 1945; the
-  // source draws both over the south for all of 1945.
-  ['French Indochina', '1945-01', '1945-02', { restore: 1944 }],
-  ['French Indochina', '1945-03', '1945-08', { parts: [100, 8, 110, 24], drop: true }], // (not Guangzhouwan, east of 110°E)
-  ['British Raj', '1945-01', '1945-02', { draw: BURMA_JAN_1945, within: ['British Raj', 1946], ...occupied('Empire of Japan', Q.japan) }],
-  ['British Raj', '1945-03', '1945-04', { draw: BURMA_MAR_1945, within: ['British Raj', 1946], ...occupied('Empire of Japan', Q.japan) }], // Mandalay 20 March, Rangoon 3 May 1945
-  // Manchuria: the source keeps it Soviet until late 1948; the Red Army left in May 1946.
-  ['Communist Party of China', '1946-05', '1949-09', { draw: MANCHURIA, within: ['Manchukuo', 1945], wikidata: 'Q17427', member: '' }],
-  ['Republic of China', '1946-05', '1948-10', { draw: SOUTH_MANCHURIA, within: ['Manchukuo', 1945], wikidata: 'Q13426199', member: '' }], // Shenyang fell 2 November 1948
+  // World War II in Asia and the Pacific, the Chinese civil war: fronts-pacific.mjs, fronts-china.mjs.
   // Iran: the Soviets left the north in May 1946 (the source keeps them all year), leaving two
   // short-lived states behind them, overrun by Iran in December 1946.
   ['Pahlavi Dynasty', '1946-06', '1946-12', { restore: 1941 }],
