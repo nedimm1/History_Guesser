@@ -111,6 +111,9 @@ export const NAME_FLAGS = [
   [/^Republika Srpska$/, [[1992, 1995, 'Flag of Republika Srpska.svg']]],
   [/^Republic of Serbian Krajina$/, [[1991, 1995, 'Flag of Serbian Krajina (1991).svg']]],
   [/^Herzeg-Bosnia$/, [[1992, 1995, 'Flag of the Croatian Republic of Herzeg-Bosnia.svg']]],
+  [/^Slovak Republic$/, [[1939, 1945, 'Flag of Slovakia (1939–1945).svg']]],
+  // Ichkeria's own flag; Wikidata's is the Russian Chechen Republic's, adopted in 2004.
+  [/^Chechen Republic/, [[1991, 2000, 'Flag of the Chechen Republic of Ichkeria.svg']]],
   // Before the broad /Yugoslav/ pattern below: Yugoslavia's flag flew until April 1992, and never over independent Macedonia.
   [/^Socialist Federal Republic of Yugoslavia$/, [[1946, 1992, 'Flag of Yugoslavia (1946-1992).svg']]],
   [/^Former Yugoslav Republic of Macedonia$/, [[1991, 1991, null]]],

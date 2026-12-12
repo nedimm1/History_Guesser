@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import polylabel from 'polylabel'
-import { geoArea, geoContains, geoMercator, geoPath, geoGraticule10 } from 'd3-geo'
+import { geoArea, geoBounds, geoContains, geoMercator, geoPath, geoGraticule10 } from 'd3-geo'
 import { feature, mesh } from 'topojson-client'
 import { parentsOf, shade } from './breakaways'
 import land50 from 'world-atlas/land-50m.json'
@@ -225,6 +225,54 @@ function loadRegionMask(key) {
     )
   }
   return regionCache.get(key)
+}
+
+// For a month bonus round: the stretch of months around `month` in which the map of the region
+// (box [west, south, east, north], or null for the world) looks the same, as { from, to } month
+// indexes, so any month in it counts as right. null when it looks the same all year: then there's
+// nothing to read the month from, and the round has no month bonus. The map changes where a row
+// starts or ends, unless the same territory with the same outline carries on the next month (the
+// data splits rows at months for reasons that don't show).
+const MIN_CHANGE_KM2 = 5000
+export async function monthSpan(year, month, box) {
+  const topo = await loadChunk(chunkStart(year))
+  const t = monthIndex(year, month)
+  const [lo, hi] = [monthIndex(year - 1, 1), monthIndex(year + 1, 12)]
+  const rows = topo.objects.borders.geometries.filter((g) => g.type)
+  const inBox = (g) => {
+    if (!box) return true
+    const [[w, s], [e, n]] = geoBounds(feature(topo, g))
+    return s <= box[3] && n >= box[1] && (w > e || (w <= box[2] && e >= box[0]))
+  }
+  // A change shows when a territory appears, goes or is renamed, or when the land a territory
+  // holds grows or shrinks by more than MIN_CHANGE_KM2 (not a coastline re-cut or an islet).
+  const name = (g) => `${g.properties.Name}|${g.properties.MemberOf ?? ''}`
+  const km2 = (g) => {
+    let a = geoArea(feature(topo, g))
+    if (a > 2 * Math.PI) a = 4 * Math.PI - a
+    return a * 6371 ** 2
+  }
+  const shows = (before, after) => {
+    const total = (list) => list.reduce((m, g) => m.set(name(g), (m.get(name(g)) ?? 0) + km2(g)), new Map())
+    const [a, b] = [total(before), total(after)]
+    if (a.size !== b.size || [...a.keys()].some((k) => !b.has(k))) return true
+    return [...a].some(([k, v]) => Math.abs(v - b.get(k)) > MIN_CHANGE_KM2)
+  }
+  // Months c in (lo, hi] where the map changes: the rows ending at c - 1 differ from those starting at c.
+  const ending = new Map()
+  const starting = new Map()
+  for (const g of rows) {
+    const [a, b] = [rowStart(g.properties), rowEnd(g.properties) + 1]
+    if (a > lo && a <= hi) (starting.get(a) ?? starting.set(a, []).get(a)).push(g)
+    if (b > lo && b <= hi) (ending.get(b) ?? ending.set(b, []).get(b)).push(g)
+  }
+  const changes = [...new Set([...ending.keys(), ...starting.keys()])].filter((c) => {
+    const [before, after] = [(ending.get(c) ?? []).filter(inBox), (starting.get(c) ?? []).filter(inBox)]
+    return (before.length || after.length) && shows(before, after)
+  })
+  const from = Math.max(lo, ...changes.filter((c) => c <= t))
+  const to = Math.min(hi, ...changes.filter((c) => c > t).map((c) => c - 1))
+  return from <= monthIndex(year, 1) && to >= monthIndex(year, 12) ? null : { from, to }
 }
 
 export function preloadYear(year, month) {

@@ -1,5 +1,5 @@
 import { MIN_YEAR, MAX_YEAR } from './chunks'
-import { MONTHS_FROM, MONTH_NAMES, monthIndex } from './dates'
+import { MONTHS_FROM, MONTH_NAMES, monthIndex, yearOf, monthOf } from './dates'
 
 export { MIN_YEAR, MAX_YEAR, MONTHS_FROM, MONTH_NAMES }
 export const ROUNDS = 5
@@ -70,21 +70,10 @@ export function formatDate({ year, month }) {
   return month ? `${MONTH_NAMES[month - 1]} ${year}` : formatYear(year)
 }
 
-// Whether a guess's month counts: the round has one and the guess is in the months era too.
-const monthly = (guess, actual) => !!(actual.month && guess.month && guess.year >= MONTHS_FROM)
-
-// How far off a guess is, in months when both have one, else in years: '2 years 3 months off',
-// 'spot on', or 'right year, no month' (the round had one, the guess didn't).
+// How far off a guess's year is: '3 years off', or 'spot on'.
 export function offBy(guess, actual) {
-  if (monthly(guess, actual)) {
-    const m = Math.abs(monthIndex(guess.year, guess.month) - monthIndex(actual.year, actual.month))
-    if (m === 0) return 'spot on'
-    const [y, r] = [Math.floor(m / 12), m % 12]
-    return [y && `${y} year${y > 1 ? 's' : ''}`, r && `${r} month${r > 1 ? 's' : ''}`].filter(Boolean).join(' ') + ' off'
-  }
   const y = Math.abs(guess.year - actual.year)
-  if (y === 0) return actual.month ? 'right year, no month' : 'spot on'
-  return `${y} year${y > 1 ? 's' : ''} off`
+  return y === 0 ? 'spot on' : `${y} year${y > 1 ? 's' : ''} off`
 }
 
 // The further back in time, the more forgiving the scoring.
@@ -93,22 +82,33 @@ export function tolerance(actual) {
   return Math.max(25, age * 0.15)
 }
 
-// Rounds with a month keep MONTH_POINTS of the total for getting the month close; the rest is
-// scored on the years off, as before (full marks within 2 years).
+// Month bonus rounds: from MONTHS_FROM on, a round whose year saw the borders change (in the
+// region played) has a month bonus on top of the year's points, for those who can read the month
+// off the map. actual.span ({ from, to } month indexes, from MapView's monthSpan) is the stretch of
+// months showing the same map: any month in it is spot on, and the bonus shrinks with the months
+// outside it. Skipping the month costs nothing.
 export const MONTH_POINTS = 500
 const monthPoints = (monthsOff) => (monthsOff === 0 ? MONTH_POINTS : monthsOff === 1 ? 300 : monthsOff <= 3 ? 150 : 0)
 
-// guess and actual are { year, month }. Returns { points, yearPoints, monthPoints }.
+// How many months a guess lies outside the span showing the round's map.
+export function monthsOutside(guess, span) {
+  const g = monthIndex(guess.year, guess.month)
+  return g < span.from ? span.from - g : g > span.to ? g - span.to : 0
+}
+
+// "March – July 1947", "December 1946 – February 1947", "March 1947".
+export function formatSpan({ from, to }) {
+  const [a, b] = [{ year: yearOf(from), month: monthOf(from) }, { year: yearOf(to), month: monthOf(to) }]
+  if (from === to) return formatDate(a)
+  return a.year === b.year ? `${MONTH_NAMES[a.month - 1]} – ${formatDate(b)}` : `${formatDate(a)} – ${formatDate(b)}`
+}
+
+// guess is { year, month } (month null if not guessed), actual { year, month, span }.
+// Returns { points, yearPoints, monthPoints }.
 export function scoreGuess(guess, actual) {
-  const max = actual.month ? MAX_POINTS - MONTH_POINTS : MAX_POINTS
-  let diff = Math.abs(guess.year - actual.year)
-  let bonus = 0
-  if (monthly(guess, actual)) {
-    const monthsOff = Math.abs(monthIndex(guess.year, guess.month) - monthIndex(actual.year, actual.month))
-    diff = monthsOff / 12
-    bonus = monthPoints(monthsOff)
-  }
-  const yearPoints = Math.round(diff <= 2 ? max : max * Math.exp(-diff / tolerance(actual.year)))
+  const diff = Math.abs(guess.year - actual.year)
+  const yearPoints = Math.round(diff <= 2 ? MAX_POINTS : MAX_POINTS * Math.exp(-diff / tolerance(actual.year)))
+  const bonus = actual.span && guess.month ? monthPoints(monthsOutside(guess, actual.span)) : 0
   return { points: yearPoints + bonus, yearPoints, monthPoints: bonus }
 }
 

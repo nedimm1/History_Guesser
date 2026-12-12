@@ -83,4 +83,10 @@ export default [
   ['Free Orange State', 1856, 1899, { rename: 'Orange Free State' }], // standard English name
   // --- Japan ---
   ['Tokugawa Shogunate', 1868, 1869, { drop: true }], // overlaps Empire of Japan 1868–69; the shogunate ended in Nov 1867 (Meiji Restoration)
+  // --- Iran ---
+  // The source swaps the names of Iran and the Dutch East Indies 1895–97: Iran's shape is labelled
+  // the Dutch East Indies (a member of the Netherlands), the islands' shape the Qajar Dynasty.
+  ['Qajar Dynasty', 1895, 1897, { rename: 'Dutch East Indies (swap)', member: '(Netherlands)', wikidata: 'Q188161' }],
+  ['Dutch East Indies', 1895, 1897, { rename: 'Qajar Dynasty', member: '', wikidata: 'Q189326' }],
+  ['Dutch East Indies (swap)', 1895, 1897, { rename: 'Dutch East Indies' }],
 ]

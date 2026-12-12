@@ -20,7 +20,7 @@ const POWERS = [
   ['Belgium', /\bBelgi/],
   // East Germany, so it doesn't share West Germany's colour.
   ['East Germany', /^German Democratic Republic$/],
-  ['Germany', /\bGerman\b|\bGermany\b|\bPrussia\b|\bNazi\b/],
+  ['Germany', /\bGerman\b|\bGermany\b|\bPrussia\b|\bNazi\b|^Weimar Republic$/],
   ['Austria', /\bAustria|Habsburg Monarchy/],
   ['Italy', /\bItaly\b|\bItalian\b/],
   ['Denmark', /\bDanish\b|\bDenmark\b/],

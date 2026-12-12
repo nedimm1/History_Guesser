@@ -16,9 +16,11 @@
 //
 // Events come from two places, in this order (the first event to reach a row wins):
 //   1. scripts/history-fixes/months.mjs, hand-written: [date, [west, south, east, north], what,
-//      boundary?]. It applies at the boundary nearest the date (within a year of it: Cliopatria
-//      often shows a change a year early or late) with a row covering part of the box, or at the
-//      boundary given; never where it would make a row end before it starts.
+//      boundary?]. It applies at the boundary within a year of the date (Cliopatria often shows a
+//      change a year early or late) where the most of the box's land changes owner or name (on a
+//      tie, the one nearest the date), or at the boundary given; never where it would make a row
+//      end before it starts. Only the rows covering land that changes are moved directly, not the
+//      rows the source merely re-cuts there.
 //   2. OpenHistoricalMap's start and end dates for the same state (matched by Wikidata ID), when
 //      they are given to the month and within a year of Cliopatria's boundary.
 // Changes no event reaches keep whole years (they show from January of year B).
@@ -187,15 +189,33 @@ export async function dateChanges(features, events, ohm, log = console.log) {
       .filter((B) => Math.abs(ev.t - monthIndex(B, 1)) <= 12)
       .sort((a, b) => Math.abs(ev.t - monthIndex(a, 1)) - Math.abs(ev.t - monthIndex(b, 1)))
     const pts = ev.box && grid(ev.box, 6)
-    const hits = (i) => (ev.rows ? ev.rows.includes(i) : pts.some((pt) => covers(shapes(i), pt)))
+    // A box event applies where the box's land really changes hands (or names): at each boundary,
+    // the points of the box whose owner differs between the rows ending and the rows starting
+    // there. A row the source only re-cuts at a boundary, same name on both sides, is no change.
+    const changed = (B) => {
+      const all = at(B)
+      const ending = all.ending.filter((i) => !movedEnd.has(i))
+      const starting = all.starting.filter((i) => !movedStart.has(i))
+      const owner = (list, pt) => list.filter((i) => covers(shapes(i), pt)).map((i) => P(features[i]).Name).sort().join('|')
+      return pts.filter((pt) => {
+        const [a, b] = [owner(ending, pt), owner(starting, pt)]
+        return (a || b) && a !== b
+      })
+    }
+    const candidates = ev.rows
+      ? options.filter(ok).map((B) => ({ B }))
+      : options.filter(ok).map((B) => ({ B, pts: changed(B) })).filter((c) => c.pts.length)
+        // Most land changing first; on a tie, the order above (nearest the date).
+        .sort((a, b) => b.pts.length - a.pts.length)
     let pick = null
     let refused = null
-    for (const B of options.filter(ok)) {
+    for (const { B, pts: moved } of candidates) {
       const all = at(B)
       const ending = all.ending.filter((i) => !movedEnd.has(i))
       const starting = all.starting.filter((i) => !movedStart.has(i))
       const isEnding = new Set(ending)
-      // 1. Rows covering the box.
+      // 1. Rows covering the land in the box that changes.
+      const hits = (i) => (ev.rows ? ev.rows.includes(i) : moved.some((pt) => covers(shapes(i), pt)))
       const direct = [...ending, ...starting].filter(hits)
       if (!direct.length) continue
       // 2. One step out: rows on the other side of the boundary sharing land with the direct ones.

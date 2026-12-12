@@ -336,6 +336,9 @@ const FIXES = [
   ['Kingdom of Romania', '1917-03', '1918-10', { restore: 1917 }],
   ['Kingdom of Romania', '1918-04', '1918-10', { draw: BESSARABIA, within: ['Kingdom of Romania', 1920] }],
 
+  // Germany became a republic on 9 November 1918; the source keeps the German Empire until 1920.
+  ['German Empire', '1918-11', 1919, { rename: 'Weimar Republic', wikidata: 'Q41304' }],
+
   // ── Greco-Turkish War, May 1919 – October 1922 ──
   // The source has Greece in Anatolia for 1920–23 with one shape, landing too late and leaving too late.
   ['Ottoman Empire', 1919, '1923-09', { draw: WEST_ANATOLIA, within: ['Ottoman Empire', 1914] }],

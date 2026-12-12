@@ -3,7 +3,7 @@
 // Each fix is [name, from, to, action]: it touches the rows of territory `name` for the years
 // from–to (inclusive), splitting a row that only partly overlaps. from and to can also be months,
 // '2014-03' (from March 2014; as `to`, until the end of that month). Actions:
-//   { rename: 'New name' }   those years get another name
+//   { rename: 'New name' }   those years get another name (with `wikidata`, another Wikidata ID too)
 //   { drop: true }           those years are removed (a state that ended earlier, a duplicate)
 //   { member: '(Empire)' }   those years belong to another empire ('' for none)
 //   { extend: year }         the row ending in year `to` is stretched to end at `year` (or a month,
@@ -283,6 +283,7 @@ export async function applyFixes(features, fixes) {
       if (act.drop) continue
       if (act.rename !== undefined) P(inside).Name = act.rename
       if (act.member !== undefined) P(inside).MemberOf = act.member || null
+      if (act.wikidata !== undefined) P(inside).Wikidata = act.wikidata
       next.push(inside)
     }
     if (!hits) console.warn(`Fix matched nothing: ${name} ${fix[1]}–${fix[2]} ${JSON.stringify(act)}`)

@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
-import MapView, { preloadYear } from './MapView'
+import MapView, { preloadYear, monthSpan } from './MapView'
 import Timeline from './Timeline'
 import {
   REGIONS, ROUNDS, MAX_POINTS, MIN_YEAR, MAX_YEAR, MONTHS_FROM, MONTH_NAMES, MONTH_POINTS,
-  pickRounds, scoreGuess, formatYear, formatDate, offBy, rating,
+  pickRounds, scoreGuess, formatYear, formatDate, formatSpan, offBy, rating,
 } from './game'
 
 export default function App() {
   const [phase, setPhase] = useState('menu') // menu | guessing | reveal | summary
   const [region, setRegion] = useState('world')
-  const [rounds, setRounds] = useState([]) // [{ year, month }]
+  const [rounds, setRounds] = useState([]) // [{ year, month, span }]: span set for month bonus rounds
   const [round, setRound] = useState(0)
   const [guess, setGuess] = useState(1000)
   const [guessMonth, setGuessMonth] = useState(null)
@@ -34,6 +34,9 @@ export default function App() {
     rs.forEach((r, i) => i < 2 && preloadYear(r.year, r.month))
     setRegion(regionKey)
     setRounds(rs)
+    // Which rounds have a month bonus: those whose map changes during the year (see monthSpan).
+    Promise.all(rs.map((r) => (r.month ? monthSpan(r.year, r.month, REGIONS[regionKey].bbox).catch(() => null) : null)))
+      .then((spans) => setRounds((cur) => (cur === rs ? rs.map((r, i) => ({ ...r, span: spans[i] })) : cur)))
     setRound(0)
     setResults([])
     setGuess(1000)
@@ -42,7 +45,7 @@ export default function App() {
   }
 
   function submit() {
-    const g = { year: guess, month: guess >= MONTHS_FROM ? guessMonth : null }
+    const g = { year: guess, month: actual.span ? guessMonth : null }
     const { points, monthPoints } = scoreGuess(g, actual)
     setResults((r) => [...r, { actual, guess: g, points, monthPoints }])
     setPhase('reveal')
@@ -73,7 +76,8 @@ export default function App() {
         </div>
         <p className="fine">
           {ROUNDS} rounds · up to {MAX_POINTS.toLocaleString()} points each · AD {MIN_YEAR} – {MAX_YEAR}
-          <br />From {MONTHS_FROM} on, guess the month too: borders change month by month.
+          <br />From {MONTHS_FROM} on, some rounds have a month bonus: when the borders changed during
+          that year, guess the month for up to +{MONTH_POINTS}.
         </p>
         <Credits />
         {import.meta.env.DEV && <p className="fine"><a href="?viewer">Map viewer</a> (dev only)</p>}
@@ -86,7 +90,7 @@ export default function App() {
       <div className="menu summary">
         <h1>{total.toLocaleString()}</h1>
         <p className="tagline">
-          out of {(MAX_POINTS * ROUNDS).toLocaleString()} · <strong>{rating(total)}</strong>
+          out of {(MAX_POINTS * ROUNDS).toLocaleString()}{results.some((r) => r.actual.span) && ', plus month bonuses'} · <strong>{rating(total)}</strong>
         </p>
         <table className="results">
           <thead>
@@ -96,7 +100,7 @@ export default function App() {
             {results.map((r, i) => (
               <tr key={i}>
                 <td>{i + 1}</td>
-                <td>{formatDate(r.actual)}</td>
+                <td>{shown(r.actual)}</td>
                 <td>{formatDate(r.guess)}</td>
                 <td>{offBy(r.guess, r.actual).replace(/ off$/, '')}</td>
                 <td>{r.points.toLocaleString()}</td>
@@ -136,20 +140,25 @@ export default function App() {
           actualLabel={revealed ? formatDate(actual) : undefined}
           locked={revealed}
         />
-        {!revealed && <MonthPicker month={guessMonth} onChange={setGuessMonth} active={guess >= MONTHS_FROM} />}
+        {!revealed && actual.span && <MonthPicker month={guessMonth} onChange={setGuessMonth} />}
         <div className="actions">
           {!revealed ? (
             <>
               <div className="guess-readout">
-                {guess >= MONTHS_FROM && guessMonth ? formatDate({ year: guess, month: guessMonth }) : formatYear(guess)}
+                {actual.span && guessMonth ? formatDate({ year: guess, month: guessMonth }) : formatYear(guess)}
               </div>
               <button className="primary" onClick={submit}>Guess</button>
             </>
           ) : (
             <>
               <div className="reveal-text">
-                It was <b>{formatDate(last.actual)}</b>. {revealOff(offBy(last.guess, last.actual))}
-                {last.monthPoints > 0 && <span className="month-bonus"> Month bonus +{last.monthPoints}</span>}
+                It was <b>{shown(last.actual)}</b>. {revealOff(offBy(last.guess, last.actual))}
+                {last.actual.span && (
+                  <span className="month-bonus">
+                    {' '}{last.monthPoints > 0 ? `Month bonus +${last.monthPoints}` : last.guess.month ? 'No month bonus' : 'Month skipped'}
+                    {' '}(the map looked like this {formatSpan(last.actual.span)})
+                  </span>
+                )}
                 <span className="pts">+{last.points.toLocaleString()}</span>
               </div>
               <button className="primary" onClick={next}>
@@ -164,34 +173,31 @@ export default function App() {
   )
 }
 
-// "You were 3 months off." / "Spot on!" / "Right year, no month."
+// A round's date: with its month in month bonus rounds, else just the year (the map was the same all year).
+const shown = (round) => (round.span ? formatDate(round) : formatYear(round.year))
+
+// "You were 3 years off." / "Spot on!"
 function revealOff(off) {
-  if (off === 'spot on') return 'Spot on!'
-  if (off.endsWith(' off')) return `You were ${off}.`
-  return `${off[0].toUpperCase()}${off.slice(1)}.`
+  return off === 'spot on' ? 'Spot on!' : `You were ${off}.`
 }
 
-// Twelve month buttons. They only count once the guess is in the months era (MONTHS_FROM on);
-// before that they're greyed out. Clicking the chosen month again clears it.
-function MonthPicker({ month, onChange, active }) {
+// Month bonus rounds: twelve month buttons, optional. Clicking the chosen month again clears it.
+function MonthPicker({ month, onChange }) {
   return (
-    <div className={`months ${active ? '' : 'inactive'}`} role="radiogroup" aria-label="Month">
+    <div className="months" role="radiogroup" aria-label="Month (bonus)">
       {MONTH_NAMES.map((name, i) => (
         <button
           key={name}
           type="button"
           role="radio"
           aria-checked={month === i + 1}
-          disabled={!active}
           className={month === i + 1 ? 'on' : ''}
           onClick={() => onChange(month === i + 1 ? null : i + 1)}
         >
           {name.slice(0, 3)}
         </button>
       ))}
-      <span className="months-hint">
-        {active ? `Month: up to +${MONTH_POINTS} if close` : `Months count from ${MONTHS_FROM}`}
-      </span>
+      <span className="months-hint">Bonus: the borders changed this year. Guess the month for up to +{MONTH_POINTS}</span>
     </div>
   )
 }
