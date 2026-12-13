@@ -115,10 +115,23 @@ const KHOKHA_2017 = [[43.7, 13.35], [43.6, 13.65], [43.5, 13.85], [43.3, 13.87],
 const HODEIDAH_2018 = [[43.7, 13.35], [43.6, 13.65], [43.45, 13.95], [43.3, 14.15], [43.18, 14.4], [43.12, 14.6], [43.05, 14.75], [42.9, 14.8], [42.7, 14.8]] // to Hodeidah's southern edge (June 2018)
 const houthi = (top, ...rest) => { const ring = [...top, ...rest.flat()]; return [...ring, [41.9, ring.at(-1)[1]]] } // closed out at sea
 const HOUTHI = { within: YE, member: '', wikidata: null, sea: true }
-// The Southern Transitional Council's south (Aden from 10 August 2019) until the unity cabinet
-// (December 2020); Socotra from June 2020.
-const STC = [[44.3, 12.5], [44.3, 13.05], [44.55, 13.3], [44.6, 13.6], [44.85, 13.68], [45.1, 13.5], [45.4, 13.45], [45.6, 13.3], [45.65, 12.8]]
-const SOCOTRA = [[53.2, 12.0], [54.7, 12.0], [54.7, 12.8], [53.2, 12.8]]
+// The Southern Transitional Council: Aden (taken from the government 10 August 2019), Lahij, al-Dhale
+// and western Abyan up to the front before Shuqra. It kept them after the Riyadh agreement and the
+// unity cabinet (December 2020), and its chairman joined the Presidential Leadership Council (April
+// 2022), so it has run the south itself since. Socotra from 20 June 2020. In August 2022 its forces
+// and their allies (the Giants Brigades, the Shabwa Defence Forces) drove Islah's units out of Ataq
+// and took Shabwa, then the rest of Abyan (Operation Arrows of the East). Hadramawt and al-Mahra
+// came only in December 2025. The Houthi lines are drawn over these (the Dhale and Bayda fronts).
+const STC = [
+  [43.9, 12.4], [43.9, 13.1], [44.2, 13.4], [44.55, 13.55], [44.6, 13.95], [44.95, 13.85], [45.1, 13.5], [45.4, 13.45],
+  [45.6, 13.3], [45.65, 12.6],
+]
+const STC_2022 = [
+  [43.9, 12.4], [43.9, 13.1], [44.2, 13.4], [44.55, 13.55], [44.6, 13.95], [44.95, 13.85], [45.3, 13.95], [45.7, 14.1],
+  [45.6, 14.5], [45.45, 15.0], [45.6, 15.3], [46.5, 15.5], [47.3, 15.3], [47.6, 14.9], [48.0, 14.5], [48.45, 14.1],
+  [48.45, 13.3], [45.65, 12.6],
+]
+const SOCOTRA = [[51.0, 11.4], [55.3, 11.4], [55.3, 13.4], [51.0, 13.4]] // the archipelago, Abd al-Kuri included
 // Al-Qaeda in the Arabian Peninsula: Mukalla and the Hadramawt coast (2 April 2015 – 24 April 2016);
 // Zinjibar and Jaar in Abyan (2 December 2015 – August 2016).
 const MUKALLA = [[48.6, 13.9], [48.65, 14.4], [48.9, 14.75], [49.3, 14.95], [49.9, 15.05], [50.1, 14.85], [50.1, 14.5]]
@@ -242,9 +255,9 @@ export default [
   // ══ Yemen, 2011–2024 ══
   ['Yemen', '2014-09', 2024, { within: YE, under: true, member: '', wikidata: 'Q805', draw: YEMEN_BOX }],
   // The Southern Transitional Council and al-Qaeda first; the Houthi lines are drawn over them.
-  ['Southern Transitional Council', '2019-08', '2020-05', { ...HOUTHI, draw: STC }],
-  ['Southern Transitional Council', '2020-06', '2020-12', { ...HOUTHI, draw: STC }],
-  ['Southern Transitional Council', '2020-06', '2020-12', { ...HOUTHI, draw: SOCOTRA }],
+  ['Southern Transitional Council', '2019-08', '2022-07', { ...HOUTHI, draw: STC }],
+  ['Southern Transitional Council', '2022-08', 2024, { ...HOUTHI, draw: STC_2022 }],
+  ['Southern Transitional Council', '2020-06', 2024, { ...HOUTHI, draw: SOCOTRA }],
   ['Al-Qaeda in the Arabian Peninsula', '2015-04', '2016-03', { ...HOUTHI, draw: MUKALLA }],
   ['Al-Qaeda in the Arabian Peninsula', '2015-12', '2016-07', { ...HOUTHI, draw: ABYAN }],
   // Sa'dah, held by the Houthis since March 2011; Amran (8 July 2014); Sanaa (21 September 2014).

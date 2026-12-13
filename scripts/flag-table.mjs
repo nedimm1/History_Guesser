@@ -123,6 +123,11 @@ export const NAME_FLAGS = [
   [/^Abkhazia$/, [[1993, 2024, 'Flag of the Republic of Abkhazia.svg']]],
   [/^Republic of Texas$/, [[1836, 1838, 'Flag of the Republic of Texas (1836–1839).svg'], [1839, 1845, 'Flag of Texas.svg']]], // the Lone Star flag from 1839
   [/^Yemen$|^Republic of Yemen$/, [[1990, 2024, 'Flag of Yemen.svg']]],
+  // No flag for the Islamic State: its banner is an extremist symbol that ad networks and some
+  // countries restrict. Its territory is still drawn.
+  [/^Islamic State$/, [[2013, 2024, null]]],
+  // The Southern Transitional Council flies the flag of the former South Yemen.
+  [/^Southern Transitional Council$/, [[2019, 2024, 'Flag of South Yemen.svg']]],
   [/^Guinea$/, [[1958, 2024, 'Flag of Guinea.svg']]],
   [/^Republic of the Congo$/, [[1959, 1969, 'Flag of the Republic of the Congo.svg'], [1970, 1991, "Flag of the People's Republic of the Congo.svg"], [1992, 2024, 'Flag of the Republic of the Congo.svg']]],
   [/^People's Republic of Angola$|^Angola$/, [[1975, 2024, 'Flag of Angola.svg']]],
@@ -214,7 +219,19 @@ export const NAME_FLAGS = [
   [/^Kingdom of Hungary$|^Hungary$|^Hungarian/, [[1918, 2024, 'Flag of Hungary.svg']]],
   [/Egypt/, [[1922, 1952, 'Flag of Egypt (1922–1958).svg'], [1972, 1983, 'Flag of Egypt (1972–1984).svg'], [1984, 2024, 'Flag of Egypt.svg']]],
   [/Saudi Arabia/, [[1932, 2024, 'Flag of Saudi Arabia.svg']]],
-  [/^Afghanistan$|Kingdom of Afghanistan/, [[1931, 1973, 'Flag of Afghanistan (1931–1973).svg']]],
+  // In the 1990s the source's Afghanistan is Najibullah's republic, then (from April 1992) the Islamic
+  // State of Afghanistan of Rabbani and Massoud, which the Taliban fought: not the Taliban's flag.
+  [/^Afghanistan$|Kingdom of Afghanistan/, [
+    [1931, 1973, 'Flag of Afghanistan (1931–1973).svg'], [1987, 1991, 'Flag of Afghanistan (1987–1992).svg'],
+    [1992, 2001, 'Flag of Afghanistan (1992–2001).svg'],
+  ]],
+  // The same government, as the Northern Alliance (2000–01).
+  [/^Northern Alliance$/, [[2000, 2001, 'Flag of Afghanistan (1992–2001).svg']]],
+  // Wikidata gives the Republic the Taliban's flag for 2021; it fell in August, and the Islamic
+  // Emirate's rows start then.
+  [/^Islamic Republic of Afghanistan$/, [
+    [2004, 2012, 'Flag of Afghanistan (2004–2021, variant).svg'], [2013, 2021, 'Flag of Afghanistan (2013–2021).svg'],
+  ]],
   [/^Commonwealth of Australia$|^Australia$/, [[1901, 2024, 'Flag of Australia.svg']]],
   [/^Canada$|Dominion of Canada/, [[1957, 1964, 'Flag of Canada (1957–1965).svg'], [1965, 2024, 'Flag of Canada.svg']]],
   [/New Zealand/, [[1902, 2024, 'Flag of New Zealand.svg']]],

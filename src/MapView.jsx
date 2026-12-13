@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import polylabel from 'polylabel'
-import { geoArea, geoBounds, geoContains, geoMercator, geoPath, geoGraticule10 } from 'd3-geo'
+import { geoArea, geoContains, geoMercator, geoPath, geoGraticule10 } from 'd3-geo'
 import { feature, mesh } from 'topojson-client'
 import { parentsOf, shade } from './breakaways'
-import land50 from 'world-atlas/land-50m.json'
+import land50Url from 'world-atlas/land-50m.json?url'
 import { ownerOf, assignColors, displayName } from './owners'
 import { chunkStart, FLAGS_FROM } from './chunks'
 import { monthIndex, rowStart, rowEnd } from './dates'
@@ -12,8 +12,11 @@ import { citiesIn } from './cities'
 const W = 960
 const H = 540
 const MAX_ZOOM = 24 // deep enough to read the smallest states (the Holy Roman Empire's, say)
-// Natural Earth 1:50m coastlines: real-looking shores; polities are clipped to them.
-const LAND = feature(land50, land50.objects.land)
+// Natural Earth 1:50m coastlines: real-looking shores; polities are clipped to them. Fetched (once)
+// rather than bundled: as JavaScript it would be most of the app's code, parsed before anything shows.
+let landShape
+const loadLand = () =>
+  (landShape ??= fetch(land50Url).then((r) => r.json()).then((topo) => feature(topo, topo.objects.land)))
 const GRATICULE = geoGraticule10()
 // Flat world view: Mercator from 56°S to 79°N fills a 16:9 frame exactly (Antarctica and the far Arctic are cropped).
 const WORLD_BBOX = [-180, -56, 180, 79]
@@ -39,28 +42,14 @@ function fixWinding(f) {
   return f
 }
 
-// The bbox as a geographic polygon, densified so its edges follow parallels and meridians.
-function regionPolygon([w, s, e, n]) {
-  const ring = []
-  const steps = 60
-  for (let i = 0; i <= steps; i++) ring.push([w + ((e - w) * i) / steps, s])
-  for (let i = 1; i <= steps; i++) ring.push([e, s + ((n - s) * i) / steps])
-  for (let i = 1; i <= steps; i++) ring.push([e - ((e - w) * i) / steps, n])
-  for (let i = 1; i < steps; i++) ring.push([w, n - ((n - s) * i) / steps])
-  ring.push(ring[0])
-  return { type: 'Polygon', coordinates: rewind([ring]) }
-}
-
-const inBox = ([lon, lat], [w, s, e, n]) => lon >= w && lon <= e && lat >= s && lat <= n
-
-// Clamp one axis so the region keeps filling the viewport; if it's smaller than the viewport, centre it.
+// Clamp one axis so the map keeps filling the viewport; if it's smaller than the viewport, centre it.
 function clampAxis(t, lo, hi, k, size) {
   const min = size - hi * k
   const max = -lo * k
   return min > max ? (min + max) / 2 : Math.min(max, Math.max(min, t))
 }
 
-// Keep the view locked on the region: you can zoom in and pan around inside it, but never off it.
+// Keep the view on the map: you can zoom in and pan around, but never off it.
 function clampView({ k, x, y }, [[x0, y0], [x1, y1]]) {
   k = Math.min(MAX_ZOOM, Math.max(1, k))
   return { k, x: clampAxis(x, x0, x1, k, W), y: clampAxis(y, y0, y1, k, H) }
@@ -213,37 +202,17 @@ async function loadMap(year, month) {
   return mapCache.get(t)
 }
 
-// Land mask of a game region (built by scripts/build-regions.mjs): only polities inside it are drawn.
-const regionCache = new Map()
-function loadRegionMask(key) {
-  if (!regionCache.has(key)) {
-    regionCache.set(
-      key,
-      fetch(`${import.meta.env.BASE_URL}regions/${key}.json`)
-        .then((r) => r.json())
-        .then((topo) => fixWinding(feature(topo, topo.objects.region).features[0])),
-    )
-  }
-  return regionCache.get(key)
-}
-
-// For a month bonus round: the stretch of months around `month` in which the map of the region
-// (box [west, south, east, north], or null for the world) looks the same, as { from, to } month
+// For a month bonus round: the stretch of months around `month` in which the world map looks the same, as { from, to } month
 // indexes, so any month in it counts as right. null when it looks the same all year: then there's
 // nothing to read the month from, and the round has no month bonus. The map changes where a row
 // starts or ends, unless the same territory with the same outline carries on the next month (the
 // data splits rows at months for reasons that don't show).
 const MIN_CHANGE_KM2 = 5000
-export async function monthSpan(year, month, box) {
+export async function monthSpan(year, month) {
   const topo = await loadChunk(chunkStart(year))
   const t = monthIndex(year, month)
   const [lo, hi] = [monthIndex(year - 1, 1), monthIndex(year + 1, 12)]
   const rows = topo.objects.borders.geometries.filter((g) => g.type)
-  const inBox = (g) => {
-    if (!box) return true
-    const [[w, s], [e, n]] = geoBounds(feature(topo, g))
-    return s <= box[3] && n >= box[1] && (w > e || (w <= box[2] && e >= box[0]))
-  }
   // A change shows when a territory appears, goes or is renamed, or when the land a territory
   // holds grows or shrinks by more than MIN_CHANGE_KM2 (not a coastline re-cut or an islet).
   const name = (g) => `${g.properties.Name}|${g.properties.MemberOf ?? ''}`
@@ -267,7 +236,7 @@ export async function monthSpan(year, month, box) {
     if (b > lo && b <= hi) (ending.get(b) ?? ending.set(b, []).get(b)).push(g)
   }
   const changes = [...new Set([...ending.keys(), ...starting.keys()])].filter((c) => {
-    const [before, after] = [(ending.get(c) ?? []).filter(inBox), (starting.get(c) ?? []).filter(inBox)]
+    const [before, after] = [ending.get(c) ?? [], starting.get(c) ?? []]
     return (before.length || after.length) && shows(before, after)
   })
   const from = Math.max(lo, ...changes.filter((c) => c <= t))
@@ -277,6 +246,7 @@ export async function monthSpan(year, month, box) {
 
 export function preloadYear(year, month) {
   loadMap(year, month)
+  loadLand()
 }
 
 // A five-pointed star centred on (x, y), r to the tips: how capitals are marked.
@@ -291,13 +261,13 @@ function starPoints(x, y, r) {
 }
 
 // month: 1–12, or null/undefined for a year's map (as at its end).
-export default function MapView({ year, month, region, bbox }) {
+export default function MapView({ year, month }) {
   const [data, setData] = useState(null)
-  const [mask, setMask] = useState(null) // { key, feature } for the active region
   const features = data?.features
   const [view, setView] = useState({ k: 1, x: 0, y: 0 })
   const [hover, setHover] = useState(null)
   const [flags, setFlags] = useState(null)
+  const [land, setLand] = useState(null)
   const drag = useRef(null)
   const svgRef = useRef(null)
 
@@ -305,7 +275,11 @@ export default function MapView({ year, month, region, bbox }) {
     let alive = true
     setData(null)
     setView({ k: 1, x: 0, y: 0 })
-    loadMap(year, month).then((d) => alive && setData(d))
+    Promise.all([loadMap(year, month), loadLand()]).then(([d, l]) => {
+      if (!alive) return
+      setLand(l)
+      setData(d)
+    })
     return () => {
       alive = false
     }
@@ -319,30 +293,14 @@ export default function MapView({ year, month, region, bbox }) {
     }
   }, [])
 
-  useEffect(() => {
-    if (!region || region === 'world') return
-    let alive = true
-    loadRegionMask(region).then((f) => alive && setMask({ key: region, feature: f }))
-    return () => {
-      alive = false
-    }
-  }, [region])
-  const regionMask = region && region !== 'world' && mask?.key === region ? mask.feature : null
-  const maskReady = !region || region === 'world' || regionMask !== null
-
-  const regionOutline = useMemo(() => (bbox ? regionPolygon(bbox) : null), [bbox])
 
   const path = useMemo(() => {
-    // Mercator keeps the map flat and rectangular: parallels are straight, regions are rectangles.
-    const proj = geoMercator()
-    // Centre the projection on the region so the date line (where the map ends) is on the far side.
-    if (bbox) proj.rotate([-(bbox[0] + bbox[2]) / 2, 0]).fitExtent([[10, 10], [W - 10, H - 10]], corners(bbox))
-    else proj.fitExtent([[0, 0], [W, H]], corners(WORLD_BBOX))
-    return geoPath(proj)
-  }, [bbox])
+    // Mercator keeps the map flat and rectangular: parallels are straight.
+    return geoPath(geoMercator().fitExtent([[0, 0], [W, H]], corners(WORLD_BBOX)))
+  }, [])
 
-  const landPath = useMemo(() => path(LAND), [path])
-  const bounds = useMemo(() => path.bounds(regionOutline || corners(WORLD_BBOX)), [path, regionOutline])
+  const landPath = useMemo(() => (land ? path(land) : ''), [path, land])
+  const bounds = useMemo(() => path.bounds(corners(WORLD_BBOX)), [path])
 
   const shapes = useMemo(() => {
     if (!features) return []
@@ -357,10 +315,6 @@ export default function MapView({ year, month, region, bbox }) {
     const colors = assignColors(features.map((f, i) => ownerOf(features[parents[i] >= 0 ? parents[i] : i].properties)), data.neighbours)
     return features.map((f, i) => {
       const name = (f.properties.Name || '').trim()
-      const inRegion = (pt) => {
-        const geo = proj.invert(pt)
-        return !!geo && (regionMask ? geoContains(regionMask, geo) : !bbox || inBox(geo, bbox))
-      }
       return {
         id: i,
         name,
@@ -370,25 +324,18 @@ export default function MapView({ year, month, region, bbox }) {
         within: parents[i] >= 0 ? (features[parents[i]].properties.Name || '').trim() : null,
         flag: parents[i] >= 0 ? null : flagOf(flags, name, year),
         // The check that the point is really inside f catches shapes that wrap across the date line.
-        anchors: labelPoints(f, proj, frame).filter((a) => inRegion(a.point) && geoContains(f, proj.invert(a.point))),
+        anchors: labelPoints(f, proj, frame).filter((a) => { const geo = proj.invert(a.point); return !!geo && geoContains(f, geo) }),
       }
     })
-  }, [features, data, path, bbox, regionMask, bounds, flags, year])
+  }, [features, data, path, bounds, flags, year])
 
-  // Cities of this year inside the region, in map coordinates.
+  // Cities of this year, in map coordinates.
   const cities = useMemo(() => {
     const proj = path.projection()
-    // Port cities can sit just off the region's 1:50m coastline (New York), so a near miss counts.
-    const NEAR = [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]
-    const inRegion = (c) =>
-      regionMask
-        ? NEAR.some(([dx, dy]) => geoContains(regionMask, [c.lon + dx, c.lat + dy]))
-        : !bbox || inBox([c.lon, c.lat], bbox)
     return citiesIn(year)
-      .filter(inRegion)
       .map((c) => ({ ...c, point: proj([c.lon, c.lat]) }))
       .filter(({ point: p }) => p && p[0] >= bounds[0][0] && p[0] <= bounds[1][0] && p[1] >= bounds[0][1] && p[1] <= bounds[1][1])
-  }, [year, path, bbox, regionMask, bounds])
+  }, [year, path, bounds])
   const zoom = (path.projection().scale() / WORLD_SCALE) * view.k
 
   // Every territory gets a label, biggest first. Labels that would overlap a bigger one at the
@@ -436,7 +383,7 @@ export default function MapView({ year, month, region, bbox }) {
     for (const c of [...cities].sort((a, b) => a.rank - b.rank)) {
       if (zoom < CITY_ZOOM[c.rank]) continue
       const size = CITY_PX[c.rank] / view.k
-      const r = (c.capital || c.colony ? 3.6 : c.rank === 1 ? 2.4 : 1.9) / view.k
+      const r = (c.capital ? 3.6 : c.rank === 1 ? 2.4 : 1.9) / view.k
       const [x, y] = c.point
       const tw = c.name.length * size * (c.rank === 1 ? 0.62 : 0.58)
       const pad = r + size * 0.35
@@ -500,7 +447,7 @@ export default function MapView({ year, month, region, bbox }) {
       >
         <defs>
           <clipPath id="land-clip">
-            <path d={regionMask ? path(regionMask) : landPath} />
+            <path d={landPath} />
           </clipPath>
           <filter id="paper">
             <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n" />
@@ -515,7 +462,7 @@ export default function MapView({ year, month, region, bbox }) {
         <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
           <path d={path(GRATICULE)} className="graticule" />
           <path d={landPath} className="land" />
-          <g clipPath="url(#land-clip)" visibility={maskReady ? "visible" : "hidden"}>
+          <g clipPath="url(#land-clip)">
           {/* Bleed: the historical shapes don't hug the real coastline exactly, so each polity
               gets a wide stroke in its own colour underneath to fill the gaps up to the shore. */}
           {shapes.map((s) => (
@@ -538,8 +485,8 @@ export default function MapView({ year, month, region, bbox }) {
           </g>
           <path d={landPath} className="coast" />
           {labels.cities.map((c) => (
-            <g key={`c-${c.name}-${c.lon}`} className={`city rank${c.rank}${c.capital ? ' capital' : c.colony ? ' colony' : ''}`}>
-              {c.capital || c.colony ? <polygon points={starPoints(c.point[0], c.point[1], c.r)} /> : <circle cx={c.point[0]} cy={c.point[1]} r={c.r} />}
+            <g key={`c-${c.name}-${c.lon}`} className={`city rank${c.rank}${c.capital ? ' capital' : ''}`}>
+              {c.capital ? <polygon points={starPoints(c.point[0], c.point[1], c.r)} /> : <circle cx={c.point[0]} cy={c.point[1]} r={c.r} />}
               <text x={c.tx} y={c.ty} textAnchor={c.anchor} style={{ fontSize: c.size, strokeWidth: c.size * 0.25 }}>
                 {c.name}
               </text>
@@ -561,7 +508,7 @@ export default function MapView({ year, month, region, bbox }) {
         </g>
         <rect width={W} height={H} filter="url(#paper)" fill="transparent" pointerEvents="none" />
       </svg>
-      {(!features || !maskReady) && <div className="map-loading">Unrolling the map…</div>}
+      {!features && <div className="map-loading">Unrolling the map…</div>}
       {hover !== null && shapes[hover]?.name && (
         <div className="tooltip">
           {shapes[hover].flag && <img src={shapes[hover].flag.href} alt="" className="tooltip-flag" />}

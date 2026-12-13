@@ -77,7 +77,7 @@ export default [
   ] }],
   // From the invasion (24 February 2022): Russia's occupation (annexation claimed September 2022),
   // drawn in Russia's colour like the rest of Russia (not as a breakaway). Phases of 2022 as above;
-  // from 2023 each year's line is where the front stood at its end.
+  // 2023–24 month by month in fronts-modern.mjs.
   ...[KYIV_NW_2022, NORTH_EAST_2022, [...FRONT_MAR_2022, ...RIGHT_BANK, ...SOUTH_COAST, ...FAR_EAST]].map((draw) =>
     ['Russian-occupied Ukraine', '2022-03', '2022-03', { within: UA, member: '(Russia)', wikidata: null, draw }]),
   ['Russian-occupied Ukraine', '2022-04', '2022-08', { within: UA, member: '(Russia)', wikidata: null, draw: [...FRONT_MID_2022, ...RIGHT_BANK, ...SOUTH_COAST, ...FAR_EAST] }],

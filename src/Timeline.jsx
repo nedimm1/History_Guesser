@@ -1,24 +1,25 @@
 import { useRef } from 'react'
-import { posToYear, yearToPos, formatYear, TICKS, MIN_YEAR, MAX_YEAR } from './game'
 
-// actualLabel: how to write the answer ("November 1995"); defaults to its year.
-export default function Timeline({ guess, onChange, actual, actualLabel, locked }) {
+// scale: the period's timeline (timelineFor in src/game.js): its values are years, or month indexes
+// in the world wars. actualLabel: how to write the answer ("November 1995"); defaults to its value.
+export default function Timeline({ scale, guess, onChange, actual, actualLabel, locked }) {
   const ref = useRef(null)
+  const { min, max, toPos, fromPos, format, ticks, step, bigStep } = scale
 
   function setFromEvent(e) {
     if (locked) return
     const r = ref.current.getBoundingClientRect()
-    onChange(posToYear((e.clientX - r.left) / r.width))
+    onChange(fromPos((e.clientX - r.left) / r.width))
   }
 
   function onKey(e) {
     if (locked) return
-    const step = e.shiftKey ? 50 : 10
-    if (e.key === 'ArrowLeft') onChange(Math.max(MIN_YEAR, guess - step))
-    if (e.key === 'ArrowRight') onChange(Math.min(MAX_YEAR, guess + step))
+    const by = e.shiftKey ? bigStep : step
+    if (e.key === 'ArrowLeft') onChange(Math.max(min, guess - by))
+    if (e.key === 'ArrowRight') onChange(Math.min(max, guess + by))
   }
 
-  const pct = (y) => `${yearToPos(y) * 100}%`
+  const pct = (v) => `${toPos(v) * 100}%`
 
   return (
     <div className="timeline">
@@ -27,10 +28,10 @@ export default function Timeline({ guess, onChange, actual, actualLabel, locked 
         className={`track ${locked ? 'locked' : ''}`}
         tabIndex={0}
         role="slider"
-        aria-valuemin={MIN_YEAR}
-        aria-valuemax={MAX_YEAR}
+        aria-valuemin={min}
+        aria-valuemax={max}
         aria-valuenow={guess}
-        aria-valuetext={formatYear(guess)}
+        aria-valuetext={format(guess)}
         onKeyDown={onKey}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -39,9 +40,9 @@ export default function Timeline({ guess, onChange, actual, actualLabel, locked 
         onPointerMove={(e) => e.buttons & 1 && setFromEvent(e)}
       >
         <div className="rail" />
-        {TICKS.map((t) => (
-          <div key={t} className="tick" style={{ left: pct(t) }}>
-            <span>{t}</span>
+        {ticks.map((t) => (
+          <div key={t.v} className="tick" style={{ left: pct(t.v) }}>
+            <span>{t.label}</span>
           </div>
         ))}
         {actual !== undefined && (
@@ -54,12 +55,12 @@ export default function Timeline({ guess, onChange, actual, actualLabel, locked 
               }}
             />
             <div className="marker actual" style={{ left: pct(actual) }}>
-              <span>{actualLabel ?? formatYear(actual)}</span>
+              <span>{actualLabel ?? format(actual)}</span>
             </div>
           </>
         )}
         <div className="marker guess" style={{ left: pct(guess) }}>
-          <span>{formatYear(guess)}</span>
+          <span>{format(guess)}</span>
         </div>
       </div>
     </div>

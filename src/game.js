@@ -5,36 +5,45 @@ export { MIN_YEAR, MAX_YEAR, MONTHS_FROM, MONTH_NAMES }
 export const ROUNDS = 5
 export const MAX_POINTS = 5000
 
-// [west, south, east, north] in degrees. minYear: the earliest round for that region (the
-// Americas have few states in the data before the Aztec and Inca empires).
-export const REGIONS = {
-  world: { label: 'Whole World', bbox: null, minYear: MIN_YEAR },
-  europe: { label: 'Europe & Mediterranean', bbox: [-12, 25, 50, 62], minYear: MIN_YEAR },
-  mideast: { label: 'Africa & Middle East', bbox: [-20, -36, 65, 42], minYear: MIN_YEAR },
-  asia: { label: 'Asia', bbox: [45, -10, 150, 58], minYear: MIN_YEAR },
-  americas: { label: 'The Americas', bbox: [-170, -56, -30, 72], minYear: 1400 },
+// What a game covers. Every round shows the whole world. from/to are years, except in the world
+// wars, which are played by the month (months: true, from/to as 'YYYY-MM'): there almost every
+// month has its own map.
+export const PERIODS = {
+  all: { label: 'All of History', from: MIN_YEAR, to: MAX_YEAR },
+  medieval: { label: 'Ancient & Medieval', from: MIN_YEAR, to: 1499 },
+  early: { label: 'Early Modern', from: 1500, to: 1799 },
+  c19: { label: '19th Century', from: 1800, to: 1899 },
+  c20: { label: '20th Century', from: 1900, to: 1999 },
+  ww1: { label: 'World War I', from: '1914-07', to: '1918-11', months: true },
+  ww2: { label: 'World War II', from: '1939-09', to: '1945-09', months: true },
+  cold: { label: 'Cold War', from: 1947, to: 1991 },
+  modern: { label: 'Modern Times', from: 1992, to: MAX_YEAR },
 }
 
-// Any year can come up, but recent history is favoured: about 72% of rounds are from
-// 1800 on (19th–21st centuries), 14% from 1500–1799, and 14% from before 1500. The
-// weights are set above those shares because MIN_GAP rejects more draws in the crowded
-// recent era. A region whose minYear cuts into an era gets that era's weight scaled down
-// by the share it keeps.
+// A period's span as month indexes (src/dates.js), whatever unit it is given in.
+const monthRange = (p) =>
+  p.months
+    ? [p.from, p.to].map((ym) => monthIndex(...ym.split('-').map(Number)))
+    : [monthIndex(p.from, 1), monthIndex(p.to, 12)]
+
+// "1800 – 1899", "September 1939 – September 1945".
+export function periodDates(p) {
+  if (!p.months) return `${p.from === MIN_YEAR ? 'AD 1' : p.from} – ${p.to}`
+  const [a, b] = monthRange(p).map((t) => formatDate({ year: yearOf(t), month: monthOf(t) }))
+  return `${a} – ${b}`
+}
+
+// All of History: any year can come up, but recent history is favoured: about 72% of rounds are
+// from 1800 on (19th–21st centuries), 14% from 1500–1799, and 14% from before 1500. The weights
+// are set above those shares because MIN_GAP rejects more draws in the crowded recent era.
 const ERAS = [
   { from: 1800, to: MAX_YEAR, weight: 0.78 },
   { from: 1500, to: 1799, weight: 0.11 },
   { from: MIN_YEAR, to: 1499, weight: 0.11 },
 ]
-const MIN_GAP = 20 // rounds in one game are at least this many years apart
+const MIN_GAP = 20 // rounds of an All of History game are at least this many years apart
 
 const randomInt = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1))
-
-function erasFrom(lo) {
-  return ERAS.filter((e) => e.to >= lo).map((e) => {
-    const from = Math.max(e.from, lo)
-    return { from, to: e.to, weight: (e.weight * (e.to - from + 1)) / (e.to - e.from + 1) }
-  })
-}
 
 function randomYear(eras) {
   let r = Math.random() * eras.reduce((s, e) => s + e.weight, 0)
@@ -46,17 +55,22 @@ function randomYear(eras) {
 }
 
 // Draws n rounds for a game, in the order they'll be played: { year, month }, with month 1–12
-// from MONTHS_FROM on and null before (the data only knows years there).
-export function pickRounds(regionKey, n = ROUNDS) {
-  const eras = erasFrom(REGIONS[regionKey].minYear)
+// from MONTHS_FROM on and null before (the data only knows years there). Rounds are spread out:
+// in a period, at least a tenth of its length apart.
+export function pickRounds(periodKey, n = ROUNDS) {
+  const p = PERIODS[periodKey]
+  const [lo, hi] = monthRange(p)
+  const draw = periodKey === 'all'
+    ? () => { const year = randomYear(ERAS); return monthIndex(year, year >= MONTHS_FROM ? randomInt(1, 12) : 12) }
+    : () => randomInt(lo, hi)
+  // The gap, in months: 20 years across all of history; a tenth of a period (at most 20 years).
+  const gap = periodKey === 'all' ? MIN_GAP * 12 : Math.min(MIN_GAP * 12, Math.floor((hi - lo + 1) / (n * 2)))
   const picked = []
-  for (let tries = 0; picked.length < n && tries < 1000; tries++) {
-    const year = randomYear(eras)
-    if (picked.every((p) => Math.abs(p.year - year) >= MIN_GAP)) {
-      picked.push({ year, month: year >= MONTHS_FROM ? randomInt(1, 12) : null })
-    }
+  for (let tries = 0; picked.length < n && tries < 2000; tries++) {
+    const t = draw()
+    if (picked.every((q) => Math.abs(q - t) >= gap)) picked.push(t)
   }
-  return picked
+  return picked.map((t) => ({ year: yearOf(t), month: yearOf(t) >= MONTHS_FROM ? monthOf(t) : null }))
 }
 
 export function formatYear(y) {
@@ -70,20 +84,35 @@ export function formatDate({ year, month }) {
   return month ? `${MONTH_NAMES[month - 1]} ${year}` : formatYear(year)
 }
 
-// How far off a guess's year is: '3 years off', or 'spot on'.
-export function offBy(guess, actual) {
-  const y = Math.abs(guess.year - actual.year)
-  return y === 0 ? 'spot on' : `${y} year${y > 1 ? 's' : ''} off`
+// How far off a guess is, in the period's unit (months in the world wars): the distance that is
+// scored. A month inside the span showing the round's map counts as spot on.
+function distance(guess, actual, p) {
+  if (!p.months) return Math.abs(guess.year - actual.year)
+  const g = { year: guess.year, month: guess.month }
+  return actual.span ? monthsOutside(g, actual.span) : Math.abs(monthIndex(g.year, g.month) - monthIndex(actual.year, actual.month))
 }
 
-// The further back in time, the more forgiving the scoring.
-export function tolerance(actual) {
-  const age = 2026 - actual
-  return Math.max(25, age * 0.15)
+// '3 years off' (or '3 months off'), or 'spot on'.
+export function offBy(guess, actual, p) {
+  const d = distance(guess, actual, p)
+  const unit = p.months ? 'month' : 'year'
+  return d === 0 ? 'spot on' : `${d} ${unit}${d > 1 ? 's' : ''} off`
 }
 
-// Month bonus rounds: from MONTHS_FROM on, a round whose year saw the borders change (in the
-// region played) has a month bonus on top of the year's points, for those who can read the month
+// How far off still scores well (a guess that far off gets 37% of the points). Across all of
+// history, the further back in time, the more forgiving. Within a period it is stricter, as you
+// already know roughly when it is: an eighth of the period (in months, in the world wars).
+function tolerance(actual, p) {
+  if (p.months) {
+    const [lo, hi] = monthRange(p)
+    return (hi - lo + 1) / 8
+  }
+  const overall = Math.max(25, (2026 - actual.year) * 0.15)
+  return p === PERIODS.all ? overall : Math.min(overall, (p.to - p.from + 1) / 6)
+}
+
+// Month bonus rounds: from MONTHS_FROM on, a round whose year saw the borders change has a
+// month bonus on top of the year's points, for those who can read the month
 // off the map. actual.span ({ from, to } month indexes, from MapView's monthSpan) is the stretch of
 // months showing the same map: any month in it is spot on, and the bonus shrinks with the months
 // outside it. Skipping the month costs nothing.
@@ -103,12 +132,15 @@ export function formatSpan({ from, to }) {
   return a.year === b.year ? `${MONTH_NAMES[a.month - 1]} – ${formatDate(b)}` : `${formatDate(a)} – ${formatDate(b)}`
 }
 
-// guess is { year, month } (month null if not guessed), actual { year, month, span }.
-// Returns { points, yearPoints, monthPoints }.
-export function scoreGuess(guess, actual) {
-  const diff = Math.abs(guess.year - actual.year)
-  const yearPoints = Math.round(diff <= 2 ? MAX_POINTS : MAX_POINTS * Math.exp(-diff / tolerance(actual.year)))
-  const bonus = actual.span && guess.month ? monthPoints(monthsOutside(guess, actual.span)) : 0
+// guess is { year, month } (month null if not guessed), actual { year, month, span }, p the period.
+// Returns { points, yearPoints, monthPoints }. In the world wars the month is part of the guess,
+// so there is no bonus on top.
+export function scoreGuess(guess, actual, p) {
+  const diff = distance(guess, actual, p)
+  const tol = tolerance(actual, p)
+  const exact = p.months ? 0 : Math.min(2, Math.floor(tol / 8)) // years off that still score in full
+  const yearPoints = Math.round(diff <= exact ? MAX_POINTS : MAX_POINTS * Math.exp(-diff / tol))
+  const bonus = !p.months && actual.span && guess.month ? monthPoints(monthsOutside(guess, actual.span)) : 0
   return { points: yearPoints + bonus, yearPoints, monthPoints: bonus }
 }
 
@@ -143,7 +175,36 @@ export function yearToPos(y) {
   return 1
 }
 
-export const TICKS = [1, 250, 500, 750, 1000, 1250, 1500, 1650, 1800, 1900, 2000]
+const TICKS = [1, 250, 500, 750, 1000, 1250, 1500, 1650, 1800, 1900, 2000]
+
+// The timeline for a period: what its values are (years, or month indexes in the world wars),
+// where each sits on the track (0–1), the ticks, the arrow-key steps and where a guess starts.
+export function timelineFor(periodKey) {
+  const p = PERIODS[periodKey]
+  if (periodKey === 'all') {
+    return {
+      min: MIN_YEAR, max: MAX_YEAR, toPos: yearToPos, fromPos: posToYear, format: formatYear,
+      ticks: TICKS.map((v) => ({ v, label: v })), step: 10, bigStep: 50, start: 1000,
+    }
+  }
+  const [lo, hi] = p.months ? monthRange(p) : [p.from, p.to]
+  const toPos = (v) => (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)
+  const fromPos = (t) => Math.round(lo + Math.min(1, Math.max(0, t)) * (hi - lo))
+  if (p.months) {
+    // A tick each January, labelled with the year.
+    const ticks = []
+    for (let y = yearOf(lo) + 1; monthIndex(y, 1) <= hi; y++) ticks.push({ v: monthIndex(y, 1), label: y })
+    const format = (t) => formatDate({ year: yearOf(t), month: monthOf(t) })
+    return { min: lo, max: hi, toPos, fromPos, format, ticks, step: 1, bigStep: 12, start: Math.round((lo + hi) / 2) }
+  }
+  const len = hi - lo
+  const every = len > 1000 ? 250 : len > 200 ? 50 : len > 80 ? 10 : 5
+  const ticks = []
+  for (let v = Math.ceil(lo / every) * every; v <= hi; v += every) ticks.push({ v, label: v })
+  if (lo % every) ticks.unshift({ v: lo, label: lo })
+  const step = len > 200 ? 10 : 1
+  return { min: lo, max: hi, toPos, fromPos, format: formatYear, ticks, step, bigStep: step * 5, start: Math.round((lo + hi) / 2) }
+}
 
 export function rating(total) {
   const pct = total / (MAX_POINTS * ROUNDS)
