@@ -8,15 +8,18 @@ npm run dev
 ```
 
 ## How it works
-- `src/App.jsx`: game flow (menu → 5 rounds → summary), scoring display and data credits
-- `src/MapView.jsx`: draws the borders with d3-geo, with pan/zoom and a name label on every territory
-- `src/Timeline.jsx`: the guess slider, over the period played: non-linear across all of history (more room for recent centuries), by year within a period, by month in the world wars
+- `src/App.jsx`: game flow (home → 5 rounds → results) in the "Night Atlas" look: the map full-screen under a floating glass top bar and a bottom dock with the guess timeline (a bottom sheet on phones), a reveal with the answer, points and a zoomed timeline, and a results page with your rank (click it for every rank), each round with a thumbnail of the whole world's map (click it for the full map, with names, pan and zoom) and its own timeline, and sharing; the dock folds down to one bar (H). Also the How to play box and data credits
+- `src/index.css`: all the styles; colours, type and sizes come from the redesign's tokens, the logo, icons, hero image from `public/brand/`
+- `src/MapView.jsx`: draws the borders with d3-geo, in muted atlas-ink colours, with pan/zoom and pinch (`insets` keeps names and the fitted map clear of the top bar and dock; `MapThumb` draws a small still map of the world for the results) and a name on every territory, set wholly inside its borders (shrunk, wrapped onto two lines or moved within the territory to fit; names that still don't fit appear as you zoom in)
+- `src/Timeline.jsx`: the guess timeline with its needle, over the period played (by year, or by month in the world wars), and the reveal's timeline zoomed around your guess and the answer
 - `src/game.js`: periods (`PERIODS`: All of History, Ancient & Medieval, Early Modern, the 19th and 20th centuries, the two world wars, the Cold War, Modern Times; every round shows the whole world), round picking (across all of history any year, about 72% from 1800 on; within a period, spread over it; from 1800 each round is a month), scoring (`5000·e^(−off / tolerance)`: across all of history more forgiving for older maps, within a period stricter, an eighth of its length at most a sixth; in the world wars in months, an eighth of the war; plus an optional month bonus of up to 500 in rounds where the map changes during the year: any month showing the same map counts as right, see `monthSpan` in `src/MapView.jsx`) and each period's timeline (`timelineFor`)
 - `src/dates.js`: months: border rows carry `FromMonth`/`ToMonth` beside their years, and a month's map is the borders at the end of that month
 - `src/owners.js`: colours, so colonies and fiefs share their empire's colour and neighbours never look alike
 - `src/chunks.js`: how the border data is split into files, and the years where sources and flags start
 - `src/cities.js`: the cities on the map, with the name each had at the time (Byzantium → Constantinople → Istanbul), when each was a capital (drawn as a star) and how far you must zoom in to see them
-- `src/MapViewer.jsx`: dev-only map viewer (`?viewer`): type a year (and from 1800 pick a month), see its map
+- `src/MapViewer.jsx`: Explore the map (`?explore`, the button beside Play on the home page): any year's map without a game: type the year (or step it by 1, 10 or 100) and from 1800 pick the month; the zoom stays as the date changes; the date stays in the URL, so a map can be bookmarked or shared
+- `src/Backdrop.jsx`: the home and results pages' background: twenty moments in history from the game's own data (the Roman Empire in 117, the Siege of Vienna, the American Civil War in July 1863, World War II in November 1942, the break-up of the Soviet Union, …), each with a caption, each drifting slowly and crossfading into the next, drawn with `MapView` in its `still` mode from a `rect` (`regionRect` turns longitudes and latitudes into one)
+- `src/brand.jsx`, `src/useInsets.js`: the logo and icons, and the measuring of the top bar and dock, shared by the game and the explorer
 - `public/flags/`: flag thumbnails and `index.json` (which territory flies which flag in which years)
 - `public/data/<start>.json`: border data (TopoJSON), one file per century before 1700 and per 25 years after (2000.json is OpenHistoricalMap's)
 

@@ -4,11 +4,13 @@ import { geoArea, geoContains, geoMercator, geoPath, geoGraticule10 } from 'd3-g
 import { feature, mesh } from 'topojson-client'
 import { parentsOf, shade } from './breakaways'
 import land50Url from 'world-atlas/land-50m.json?url'
-import { ownerOf, assignColors, displayName } from './owners'
+import { ownerOf, assignColors, displayName, atlasInk } from './owners'
 import { chunkStart, FLAGS_FROM } from './chunks'
 import { monthIndex, rowStart, rowEnd } from './dates'
 import { citiesIn } from './cities'
 
+// The world is laid out in map units, 960 × 540; the map shows it at whatever size its box is
+// (view.k is screen pixels per map unit), cropped to fill the box.
 const W = 960
 const H = 540
 const MAX_ZOOM = 24 // deep enough to read the smallest states (the Holy Roman Empire's, say)
@@ -22,9 +24,11 @@ const GRATICULE = geoGraticule10()
 const WORLD_BBOX = [-180, -56, 180, 79]
 // How zoomed in a view is compared with the whole-world map, at which each rank of city appears.
 const WORLD_SCALE = geoMercator().fitExtent([[0, 0], [W, H]], { type: 'MultiPoint', coordinates: [[-180, -56], [180, 79]] }).scale()
-const CITY_ZOOM = { 1: 1, 2: 2, 3: 4.5 }
-const CITY_PX = { 1: 10, 2: 9, 3: 8.5 } // on-screen font size
-const CONTROLS = [50, 110] // map units the zoom buttons take from the bottom-right corner
+// Zoom counts from the old fixed-size map, where a map unit was about 1.2 screen pixels.
+const ZOOM_BASE = 1.2
+const CITY_ZOOM = { 1: 0, 2: 2, 3: 4.5 }
+const CITY_PX = { 1: 11, 2: 10, 3: 9.5 } // on-screen font size
+const CONTROLS = [64, 180] // screen pixels the zoom buttons take, centred on the right edge
 
 const corners = ([w, s, e, n]) => ({
   type: 'MultiPoint',
@@ -49,17 +53,160 @@ function clampAxis(t, lo, hi, k, size) {
   return min > max ? (min + max) / 2 : Math.min(max, Math.max(min, t))
 }
 
-// Keep the view on the map: you can zoom in and pan around, but never off it.
-function clampView({ k, x, y }, [[x0, y0], [x1, y1]]) {
-  k = Math.min(MAX_ZOOM, Math.max(1, k))
-  return { k, x: clampAxis(x, x0, x1, k, W), y: clampAxis(y, y0, y1, k, H) }
+// Keep the view on the map: you can zoom in and pan around, but never off it. box: the screen
+// area the map must fill ({ w, h, kMin }: h stops above the panel at the bottom).
+function clampView({ k, x, y }, [[x0, y0], [x1, y1]], box) {
+  k = Math.min(box.kMin * MAX_ZOOM, Math.max(box.kMin, k))
+  return { k, x: clampAxis(x, x0, x1, k, box.w), y: clampAxis(y, y0, y1, k, box.h) }
 }
+
+const NO_INSETS = { top: 0, bottom: 0 }
 
 const overlaps = (box, boxes) => boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])
 
-function zoomAt(v, k, [cx, cy], bounds) {
-  k = Math.min(MAX_ZOOM, Math.max(1, k))
-  return clampView({ k, x: cx - ((cx - v.x) * k) / v.k, y: cy - ((cy - v.y) * k) / v.k }, bounds)
+// A territory's outline in map coordinates, as d3 draws it (so cut at the date line): a list of
+// rings, each with its bounding box. Inside means inside an odd number of rings, so holes work.
+function outlineOf(f, projection) {
+  const rings = []
+  let cur
+  geoPath(projection, {
+    moveTo: (x, y) => rings.push((cur = [[x, y]])),
+    lineTo: (x, y) => cur.push([x, y]),
+    closePath: () => {},
+    arc: () => {},
+  })(f)
+  return rings
+    .filter((r) => r.length >= 3)
+    .map((r) => {
+      const xs = r.map((p) => p[0]), ys = r.map((p) => p[1])
+      return { r, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }
+    })
+}
+
+function insideOutline(outline, [x, y]) {
+  let inside = false
+  for (const { r, box } of outline) {
+    if (x < box[0] || x > box[2] || y < box[1] || y > box[3]) continue
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [xi, yi] = r[i], [xj, yj] = r[j]
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
+    }
+  }
+  return inside
+}
+
+// The points of a grid that lie inside an outline, a row at a time: where each row crosses the
+// borders tells which of its points are inside.
+function gridInside(outline, xs, ys) {
+  const out = []
+  for (const y of ys) {
+    const cross = []
+    for (const { r, box } of outline) {
+      if (y < box[1] || y > box[3]) continue
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const [xi, yi] = r[i], [xj, yj] = r[j]
+        if (yi > y !== yj > y) cross.push(((xj - xi) * (y - yi)) / (yj - yi) + xi)
+      }
+    }
+    cross.sort((a, b) => a - b)
+    let c = 0
+    for (const x of xs) {
+      while (c < cross.length && cross[c] < x) c++
+      if (c % 2) out.push([x, y])
+    }
+  }
+  return out
+}
+
+// How far a point is from the nearest border of an outline.
+function distToOutline(outline, [x, y]) {
+  let best = Infinity
+  for (const { r, box } of outline) {
+    const bx = Math.max(box[0] - x, 0, x - box[2]), by = Math.max(box[1] - y, 0, y - box[3])
+    if (bx * bx + by * by >= best) continue
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [x0, y0] = r[j], dx = r[i][0] - x0, dy = r[i][1] - y0
+      const t = dx || dy ? Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy))) : 0
+      const ex = x0 + t * dx - x, ey = y0 + t * dy - y
+      best = Math.min(best, ex * ex + ey * ey)
+    }
+  }
+  return Math.sqrt(best)
+}
+
+// Whether a segment touches a box (Liang–Barsky clipping).
+function segmentHitsBox([x0, y0], [x1, y1], [bx0, by0, bx1, by1]) {
+  let t0 = 0, t1 = 1
+  const dx = x1 - x0, dy = y1 - y0
+  for (const [p, q] of [[-dx, x0 - bx0], [dx, bx1 - x0], [-dy, y0 - by0], [dy, by1 - y0]]) {
+    if (p === 0) { if (q < 0) return false; continue }
+    const t = q / p
+    if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t }
+    else { if (t < t0) return false; if (t < t1) t1 = t }
+  }
+  return true
+}
+
+// Whether a box lies wholly inside an outline: no border crosses it, and its centre is inside.
+function boxInside(outline, box) {
+  for (const { r, box: rb } of outline) {
+    if (rb[2] < box[0] || rb[0] > box[2] || rb[3] < box[1] || rb[1] > box[3]) continue
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (segmentHitsBox(r[j], r[i], box)) return false
+  }
+  return insideOutline(outline, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2])
+}
+
+// Label text widths, measured in the map's label font at 100px.
+const LABEL_FONT = '500 100px "Big Caslon", "Libre Caslon Display", Baskerville, Georgia, serif'
+const widths = new Map()
+let measureCtx
+function textWidth(text) {
+  if (!widths.has(text)) {
+    measureCtx ??= document.createElement('canvas').getContext('2d')
+    measureCtx.font = LABEL_FONT
+    widths.set(text, measureCtx.measureText(text).width / 100)
+  }
+  return widths.get(text)
+}
+// The ways to set a name: on one line, or, if it has several words, on two lines of similar length.
+function lineSplits(text) {
+  const words = text.split(' ')
+  const out = [[text]]
+  if (words.length > 1) {
+    let best
+    for (let i = 1; i < words.length; i++) {
+      const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ')
+      const w = Math.max(textWidth(a), textWidth(b))
+      if (!best || w < best.w) best = { w, lines: [a, b] }
+    }
+    out.push(best.lines)
+  }
+  return out
+}
+// Land as a bitmap of the map (2 pixels a map unit), so a city name can tell cheaply whether it
+// sits over land or sea and be coloured to stand out on either.
+const MASK_SCALE = 2
+function landMask(land, projection) {
+  const canvas = document.createElement('canvas')
+  canvas.width = W * MASK_SCALE
+  canvas.height = H * MASK_SCALE
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  ctx.scale(MASK_SCALE, MASK_SCALE)
+  ctx.beginPath()
+  geoPath(projection, ctx)(land)
+  ctx.fill()
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  return (x, y) => {
+    const px = Math.round(x * MASK_SCALE), py = Math.round(y * MASK_SCALE)
+    return px >= 0 && py >= 0 && px < canvas.width && py < canvas.height && data[(py * canvas.width + px) * 4 + 3] > 127
+  }
+}
+
+const LABEL_MIN_PX = 7 // smaller than this, a name waits until you zoom in
+
+function zoomAt(v, k, [cx, cy], bounds, box) {
+  k = Math.min(box.kMin * MAX_ZOOM, Math.max(box.kMin, k))
+  return clampView({ k, x: cx - ((cx - v.x) * k) / v.k, y: cy - ((cy - v.y) * k) / v.k }, bounds, box)
 }
 
 // Sutherland–Hodgman: clip a ring (screen coords) to an axis-aligned rectangle.
@@ -111,7 +258,10 @@ function labelPoints(f, proj, frame) {
   pieces.sort((a, b) => b.area - a.area)
   return pieces
     .filter((p, i) => i === 0 || p.area >= MIN_PIECE_AREA)
-    .map(({ area, rings }) => ({ area, point: polylabel(rings, 0.5) }))
+    .map(({ area, rings }) => {
+      const xs = rings[0].map((p) => p[0]), ys = rings[0].map((p) => p[1])
+      return { area, point: polylabel(rings, 0.5), bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }
+    })
     .filter(({ point }) => Number.isFinite(point[0]))
 }
 
@@ -260,11 +410,19 @@ function starPoints(x, y, r) {
   return pts.join(' ')
 }
 
-// month: 1–12, or null/undefined for a year's map (as at its end).
-export default function MapView({ year, month }) {
+// month: 1–12, or null/undefined for a year's map (as at its end). insets: screen pixels covered
+// by panels floating over the map ({ top, bottom }): names stay out from under them, and the map
+// can be panned out from under the bottom one.
+// viewKey: when it changes, the whole map is shown again (by default at every new date, for the game's
+// rounds; the explorer passes a fixed key, so the zoom stays as you change the date).
+// rect: where to start instead of the whole map ([x0, y0, x1, y1] in map units, covering the screen;
+// regionRect makes one from longitudes and latitudes). still: a picture only, for backgrounds: no
+// panning, zooming, names on hover or buttons. onReady: called once the map is drawn.
+export default function MapView({ year, month, insets = NO_INSETS, viewKey = `${year}-${month}`, rect, still, onReady }) {
   const [data, setData] = useState(null)
   const features = data?.features
-  const [view, setView] = useState({ k: 1, x: 0, y: 0 })
+  const [size, setSize] = useState({ w: W, h: H })
+  const [rawView, setView] = useState(null) // null: the whole map, fitted to the box
   const [hover, setHover] = useState(null)
   const [flags, setFlags] = useState(null)
   const [land, setLand] = useState(null)
@@ -274,7 +432,6 @@ export default function MapView({ year, month }) {
   useEffect(() => {
     let alive = true
     setData(null)
-    setView({ k: 1, x: 0, y: 0 })
     Promise.all([loadMap(year, month), loadLand()]).then(([d, l]) => {
       if (!alive) return
       setLand(l)
@@ -285,6 +442,11 @@ export default function MapView({ year, month }) {
     }
   }, [year, month])
 
+  useEffect(() => setView(null), [viewKey])
+  useEffect(() => {
+    if (features) onReady?.()
+  }, [features, onReady])
+
   useEffect(() => {
     let alive = true
     loadFlags().then((f) => alive && setFlags(f))
@@ -294,13 +456,45 @@ export default function MapView({ year, month }) {
   }, [])
 
 
+  // The box's size, in screen pixels.
+  const wrapRef = useRef(null)
+  useEffect(() => {
+    const el = wrapRef.current
+    const ro = new ResizeObserver(([e]) => setSize({ w: Math.max(1, e.contentRect.width), h: Math.max(1, e.contentRect.height) }))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  // The screen area the map fills: down to the bottom panel. At its least zoom the map just covers it.
+  const box = useMemo(() => {
+    const h = Math.max(120, size.h - insets.bottom)
+    return { w: size.w, h, kMin: Math.max(size.w / W, h / H) }
+  }, [size, insets.bottom])
+
   const path = useMemo(() => {
     // Mercator keeps the map flat and rectangular: parallels are straight.
     return geoPath(geoMercator().fitExtent([[0, 0], [W, H]], corners(WORLD_BBOX)))
   }, [])
 
+  const onLand = useMemo(() => (land ? landMask(land, path.projection()) : null), [land, path])
   const landPath = useMemo(() => (land ? path(land) : ''), [path, land])
   const bounds = useMemo(() => path.bounds(corners(WORLD_BBOX)), [path])
+  // The view: the one panned and zoomed to, kept on the map as the box changes size; at first, the
+  // whole map centred.
+  const view = useMemo(() => {
+    if (rawView) return clampView(rawView, bounds, box)
+    if (rect) {
+      const [x0, y0, x1, y1] = rect
+      const k = Math.max(box.kMin, Math.max(box.w / Math.max(1, x1 - x0), box.h / Math.max(1, y1 - y0)))
+      return clampView({ k, x: box.w / 2 - ((x0 + x1) / 2) * k, y: box.h / 2 - ((y0 + y1) / 2) * k }, bounds, box)
+    }
+    const k = box.kMin
+    return clampView({ k, x: (box.w - W * k) / 2, y: (box.h - H * k) / 2 }, bounds, box)
+  }, [rawView, bounds, box, rect])
+  // The whole map, for the recentre button (also when the map started at rect).
+  const whole = () => {
+    const k = box.kMin
+    return { k, x: (box.w - W * k) / 2, y: (box.h - H * k) / 2 }
+  }
 
   const shapes = useMemo(() => {
     if (!features) return []
@@ -320,11 +514,12 @@ export default function MapView({ year, month }) {
         name,
         label: displayName(name),
         d: path(f),
-        fill: parents[i] >= 0 ? shade(colors[i]) : colors[i],
+        fill: atlasInk(parents[i] >= 0 ? shade(colors[i]) : colors[i]),
         within: parents[i] >= 0 ? (features[parents[i]].properties.Name || '').trim() : null,
         flag: parents[i] >= 0 ? null : flagOf(flags, name, year),
         // The check that the point is really inside f catches shapes that wrap across the date line.
         anchors: labelPoints(f, proj, frame).filter((a) => { const geo = proj.invert(a.point); return !!geo && geoContains(f, geo) }),
+        outline: outlineOf(f, proj),
       }
     })
   }, [features, data, path, bounds, flags, year])
@@ -336,49 +531,113 @@ export default function MapView({ year, month }) {
       .map((c) => ({ ...c, point: proj([c.lon, c.lat]) }))
       .filter(({ point: p }) => p && p[0] >= bounds[0][0] && p[0] <= bounds[1][0] && p[1] >= bounds[0][1] && p[1] <= bounds[1][1])
   }, [year, path, bounds])
-  const zoom = (path.projection().scale() / WORLD_SCALE) * view.k
+  const zoom = (path.projection().scale() / WORLD_SCALE) * (view.k / ZOOM_BASE)
 
-  // Every territory gets a label, biggest first. Labels that would overlap a bigger one at the
-  // current zoom wait until you zoom in; hovering always shows the name.
-  const labels = useMemo(() => {
+  // Every territory gets a label, biggest first, set wholly inside its own borders: as large as
+  // fits (up to a size that grows with the territory), on two lines if that fits better, without
+  // its flag if only that fits. Names that don't fit, or would cover a bigger one, wait until you
+  // zoom in; hovering always shows the name. Depends only on the zoom, not on panning.
+  const [fontsReady, setFontsReady] = useState(false)
+  useEffect(() => {
+    document.fonts?.load(LABEL_FONT).then(() => { widths.clear(); setFontsReady(true) })
+  }, [])
+  // Where the map rests after panning: names are re-placed for the visible part once it stops.
+  const [rest, setRest] = useState(view)
+  useEffect(() => {
+    const t = setTimeout(() => setRest(view), 150)
+    return () => clearTimeout(t)
+  }, [view])
+  const countryLabels = useMemo(() => {
+    const k = view.k
+    const v = rest.k === k ? rest : view
+    // The visible part of the map.
+    const m = 6 / k // keep names a little off the edge, and out from under the panels
+    const vis = [-v.x / k + m, (insets.top - v.y) / k + m, (size.w - v.x) / k - m, (box.h - v.y) / k - m]
     const candidates = shapes
-      .flatMap((s) => s.anchors.map((a, j) => ({ key: `${s.id}-${j}`, text: s.label, flag: s.flag, within: s.within, ...a })))
+      .flatMap((s) => s.anchors.map((a, j) => ({ key: `${s.id}-${j}`, text: s.label, flag: s.flag, within: s.within, outline: s.outline, ...a })))
       .sort((a, b) => b.area - a.area)
     const placed = []
     const byText = new Map() // where each name is already shown, so repeats stay well apart
     const out = []
-    const apart = 160 / view.k
+    const apart = 160 / k
     for (const c of candidates) {
       const [x, y] = c.point
       const seen = byText.get(c.text) || []
       if (seen.some(([sx, sy]) => Math.hypot(sx - x, sy - y) < apart)) continue
-      const px = Math.min(15, Math.max(7, 5 + (Math.sqrt(c.area) * view.k) / 14)) // on-screen font size
-      const size = px / view.k
-      const textW = c.text.length * size * 0.5 + size * 0.4
-      // A flag sits left of the name; the pair is centred on the label point.
-      const flagH = size * 0.8
-      const flagW = c.flag ? flagH * c.flag.aspect : 0
-      const gap = c.flag ? size * 0.3 : 0
-      const w = textW + flagW + gap
-      const h = size * 1.15
-      const box = [x - w / 2, y - h / 2, x + w / 2, y + h / 2]
-      if (overlaps(box, placed)) continue
-      placed.push(box)
-      byText.set(c.text, [...seen, [x, y]])
-      out.push({
-        ...c,
-        size,
-        textX: x + (flagW + gap) / 2,
-        flagBox: c.flag && { x: x - w / 2, y: y - flagH / 2 - size * 0.05, w: flagW, h: flagH },
-      })
+      const splits = lineSplits(c.text)
+      // Spots to try, across the part of the territory on screen, nearest the deepest point first:
+      // a long name may fit better off to one side, and a big country's deepest point may be off
+      // screen when zoomed in.
+      const region = [Math.max(c.bbox[0], vis[0]), Math.max(c.bbox[1], vis[1]), Math.min(c.bbox[2], vis[2]), Math.min(c.bbox[3], vis[3])]
+      const [ex, ey] = [region[2] - region[0], region[3] - region[1]]
+      if (ex <= 0 || ey <= 0) continue
+      const home = [Math.min(region[2], Math.max(region[0], x)), Math.min(region[3], Math.max(region[1], y))]
+      // The smallest the name can be; skip territories too small even for that.
+      const minSize = LABEL_MIN_PX / k
+      const minW = Math.min(...splits.map((ls) => Math.max(...ls.map(textWidth)))) * minSize
+      if (minW > ex * 1.05 || minSize * 0.95 > ey * 1.05) continue
+      // A grid about a quarter of a smallest name's height apart, at most 32 × 24.
+      const nx = Math.min(32, Math.ceil((4 * ex) / minSize)), ny = Math.min(24, Math.ceil((4 * ey) / minSize))
+      const xs = Array.from({ length: nx }, (_, i) => region[0] + (ex * (i + 0.5)) / nx)
+      const ys = Array.from({ length: ny }, (_, j) => region[1] + (ey * (j + 0.5)) / ny)
+      const spots = [...(insideOutline(c.outline, home) ? [home] : []), ...gridInside(c.outline, xs, ys)]
+      spots.sort((a, b) => Math.hypot(a[0] - home[0], a[1] - home[1]) - Math.hypot(b[0] - home[0], b[1] - home[1]))
+      // Each spot's distance to the border, worked out when first needed: a box fits for sure if
+      // its corners are nearer than that, and can't if its half-height isn't.
+      const clearance = (p) => (p[2] ??= distToOutline(c.outline, p))
+      // Lay the name out at an on-screen size, at the first spot where it fits; null if none.
+      const layout = (px, lines, flag) => {
+        const size = px / k
+        const lineH = size * 1.05
+        const textW = Math.max(...lines.map(textWidth)) * size + size * 0.3 // plus the halo
+        const flagH = size * 0.8
+        const flagW = flag ? flagH * flag.aspect : 0
+        const gap = flag ? size * 0.3 : 0
+        const w = textW + flagW + gap
+        const h = size * 0.95 + lineH * (lines.length - 1)
+        if (w > ex * 1.05 || h > ey * 1.05) return null // wider or taller than the land itself
+        for (const p of spots) {
+          const [sx, sy] = p
+          const clear = clearance(p)
+          if (clear < h / 2) continue
+          const box = [sx - w / 2, sy - h / 2, sx + w / 2, sy + h / 2]
+          if (box[0] < vis[0] || box[1] < vis[1] || box[2] > vis[2] || box[3] > vis[3]) continue
+          if (overlaps(box, placed) || (clear < Math.hypot(w, h) / 2 && !boxInside(c.outline, box))) continue
+          return {
+            size, box, lines, lineH,
+            at: [sx, sy],
+            textX: sx + (flagW + gap) / 2,
+            flagBox: flag && { x: sx - w / 2, y: sy - flagH / 2 - size * 0.05, w: flagW, h: flagH },
+          }
+        }
+        return null
+      }
+      const top = Math.min(26, Math.max(8, 4 + (Math.sqrt(c.area) * k) / 11))
+      let fit = null
+      for (const flag of c.flag ? [c.flag, null] : [null]) {
+        for (let px = top; !fit && px >= LABEL_MIN_PX; px = px > LABEL_MIN_PX && px * 0.88 < LABEL_MIN_PX ? LABEL_MIN_PX : px * 0.88) {
+          for (const lines of splits) if ((fit = layout(px, lines, flag))) break
+        }
+        if (fit) break
+      }
+      if (!fit) continue
+      placed.push(fit.box)
+      byText.set(c.text, [...seen, fit.at])
+      out.push({ ...c, ...fit, point: fit.at })
     }
+    return { countries: out, boxes: placed }
+    // fontsReady: measured again once the label font has loaded.
+  }, [shapes, view.k, rest, fontsReady, insets.top, size.w, box.h])
 
+  const labels = useMemo(() => {
+    const placed = [...countryLabels.boxes]
     // Then the cities, most important first, wherever they don't cover a country's name: the name
     // goes right of the dot, else left, above or below, whichever fits on the visible map.
-    const visible = [-view.x / view.k, -view.y / view.k, (W - view.x) / view.k, (H - view.y) / view.k]
-    // The zoom buttons cover the bottom-right corner.
+    const visible = [-view.x / view.k, (insets.top - view.y) / view.k, (size.w - view.x) / view.k, (box.h - view.y) / view.k]
+    // The zoom buttons, on the right edge.
     const toMap = (sx, sy) => [(sx - view.x) / view.k, (sy - view.y) / view.k]
-    placed.push([...toMap(W - CONTROLS[0], H - CONTROLS[1]), ...toMap(W, H)])
+    const mid = (insets.top + box.h) / 2
+    placed.push([...toMap(size.w - CONTROLS[0], mid - CONTROLS[1] / 2), ...toMap(size.w, mid + CONTROLS[1] / 2)])
     const shown = []
     for (const c of [...cities].sort((a, b) => a.rank - b.rank)) {
       if (zoom < CITY_ZOOM[c.rank]) continue
@@ -398,19 +657,23 @@ export default function MapView({ year, month }) {
       const spot = spots.find((p) => inView(p.box) && !overlaps(p.box, placed))
       if (!spot) continue
       placed.push(spot.box)
-      shown.push({ ...c, size, r, ...spot })
+      // Over the sea if most of the name is: sample points along its middle.
+      const [bx0, , bx1] = spot.box, my = spot.ty
+      const xs = [0.1, 0.3, 0.5, 0.7, 0.9].map((f) => bx0 + (bx1 - bx0) * f)
+      const sea = !!onLand && xs.filter((sx) => !onLand(sx, my)).length >= 3
+      shown.push({ ...c, size, r, sea, ...spot })
     }
-    return { countries: out, cities: shown }
-  }, [shapes, cities, view, zoom])
+    return { countries: countryLabels.countries, cities: shown }
+  }, [countryLabels, cities, view, zoom, onLand, insets.top, size.w, box.h])
 
-  // --- pan & zoom ---
+  // --- pan & zoom (a mouse wheel, a drag, or two fingers to pinch) ---
   function toSvg(e) {
     const r = svgRef.current.getBoundingClientRect()
-    return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]
+    return [e.clientX - r.left, e.clientY - r.top]
   }
   function onWheel(e) {
     const [mx, my] = toSvg(e)
-    setView((v) => zoomAt(v, v.k * (e.deltaY < 0 ? 1.2 : 1 / 1.2), [mx, my], bounds))
+    setView(zoomAt(view, view.k * (e.deltaY < 0 ? 1.2 : 1 / 1.2), [mx, my], bounds, box))
   }
   useEffect(() => {
     const el = svgRef.current
@@ -418,47 +681,60 @@ export default function MapView({ year, month }) {
     el.addEventListener('wheel', stop, { passive: false })
     return () => el.removeEventListener('wheel', stop)
   }, [])
+  const pointers = useRef(new Map())
   function onPointerDown(e) {
-    drag.current = { start: toSvg(e), view }
+    pointers.current.set(e.pointerId, toSvg(e))
     e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = pointers.current.size === 1 ? { start: toSvg(e), view } : { pinch: [...pointers.current.values()], view }
   }
   function onPointerMove(e) {
-    if (!drag.current) return
-    const [x, y] = toSvg(e)
-    const { start, view: v0 } = drag.current
-    setView(clampView({ ...v0, x: v0.x + x - start[0], y: v0.y + y - start[1] }, bounds))
+    if (!pointers.current.has(e.pointerId)) return
+    pointers.current.set(e.pointerId, toSvg(e))
+    const d = drag.current
+    if (!d) return
+    if (d.pinch && pointers.current.size >= 2) {
+      const [a, b] = [...pointers.current.values()]
+      const [a0, b0] = d.pinch
+      const k = d.view.k * (Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.max(1, Math.hypot(a0[0] - b0[0], a0[1] - b0[1])))
+      const c0 = [(a0[0] + b0[0]) / 2, (a0[1] + b0[1]) / 2]
+      const c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+      const z = zoomAt(d.view, k, c0, bounds, box)
+      setView(clampView({ ...z, x: z.x + c[0] - c0[0], y: z.y + c[1] - c0[1] }, bounds, box))
+    } else if (d.start) {
+      const [x, y] = toSvg(e)
+      setView(clampView({ ...d.view, x: d.view.x + x - d.start[0], y: d.view.y + y - d.start[1] }, bounds, box))
+    }
   }
-  const endDrag = () => (drag.current = null)
+  function endDrag(e) {
+    if (e) pointers.current.delete(e.pointerId)
+    // Lifting one finger of a pinch carries on as a drag with the other.
+    const left = [...pointers.current.values()]
+    drag.current = left.length === 1 ? { start: left[0], view } : null
+  }
+  const zoomBy = (f) => setView(zoomAt(view, view.k * f, [box.w / 2, (insets.top + box.h) / 2], bounds, box))
 
   return (
-    <div className="map-wrap">
+    <div className={`map-wrap${still ? ' still' : ''}`} ref={wrapRef}>
       <svg
         ref={svgRef}
-        viewBox={`0 0 ${W} ${H}`}
+        viewBox={`0 0 ${size.w} ${size.h}`}
         className="map"
-        onWheel={onWheel}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerLeave={() => {
-          endDrag()
-          setHover(null)
-        }}
+        aria-hidden={still || undefined}
+        {...(!still && {
+          onWheel,
+          onPointerDown,
+          onPointerMove,
+          onPointerUp: endDrag,
+          onPointerCancel: endDrag,
+          onPointerLeave: () => setHover(null),
+        })}
       >
         <defs>
           <clipPath id="land-clip">
             <path d={landPath} />
           </clipPath>
-          <filter id="paper">
-            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n" />
-            <feColorMatrix in="n" type="saturate" values="0" />
-            <feComponentTransfer>
-              <feFuncA type="linear" slope="0.06" />
-            </feComponentTransfer>
-            <feBlend in="SourceGraphic" mode="multiply" />
-          </filter>
         </defs>
-        <rect width={W} height={H} className="ocean" />
+        <rect width={size.w} height={size.h} className="ocean" />
         <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
           <path d={path(GRATICULE)} className="graticule" />
           <path d={landPath} className="land" />
@@ -485,9 +761,9 @@ export default function MapView({ year, month }) {
           </g>
           <path d={landPath} className="coast" />
           {labels.cities.map((c) => (
-            <g key={`c-${c.name}-${c.lon}`} className={`city rank${c.rank}${c.capital ? ' capital' : ''}`}>
+            <g key={`c-${c.name}-${c.lon}`} className={`city rank${c.rank}${c.capital ? ' capital' : ''}${c.sea ? ' sea' : ''}`}>
               {c.capital ? <polygon points={starPoints(c.point[0], c.point[1], c.r)} /> : <circle cx={c.point[0]} cy={c.point[1]} r={c.r} />}
-              <text x={c.tx} y={c.ty} textAnchor={c.anchor} style={{ fontSize: c.size, strokeWidth: c.size * 0.25 }}>
+              <text x={c.tx} y={c.ty} textAnchor={c.anchor} style={{ fontSize: c.size, strokeWidth: c.size * 0.3 }}>
                 {c.name}
               </text>
             </g>
@@ -501,26 +777,71 @@ export default function MapView({ year, month }) {
                 </>
               )}
               <text x={s.textX} y={s.point[1]} className={s.within ? 'label within' : 'label'} style={{ fontSize: s.size, strokeWidth: s.size * 0.22 }}>
-                {s.text}
+                {s.lines.map((line, i) => (
+                  <tspan key={i} x={s.textX} y={s.point[1] + (i - (s.lines.length - 1) / 2) * s.lineH}>
+                    {line}
+                  </tspan>
+                ))}
               </text>
             </g>
           ))}
         </g>
-        <rect width={W} height={H} filter="url(#paper)" fill="transparent" pointerEvents="none" />
       </svg>
-      {!features && <div className="map-loading">Unrolling the map…</div>}
-      {hover !== null && shapes[hover]?.name && (
-        <div className="tooltip">
+      {!features && !still && <div className="map-loading">Unrolling the map…</div>}
+      {!still && hover !== null && shapes[hover]?.name && (
+        <div className="tooltip" style={{ top: insets.top + 12 }}>
           {shapes[hover].flag && <img src={shapes[hover].flag.href} alt="" className="tooltip-flag" />}
           {shapes[hover].name}
           {shapes[hover].within && <span className="tooltip-note"> · disputed, drawn within {shapes[hover].within}</span>}
         </div>
       )}
-      <div className="map-controls">
-        <button onClick={() => setView((v) => zoomAt(v, v.k * 1.5, [W / 2, H / 2], bounds))}>+</button>
-        <button onClick={() => setView((v) => zoomAt(v, v.k / 1.5, [W / 2, H / 2], bounds))}>−</button>
-        <button onClick={() => setView({ k: 1, x: 0, y: 0 })}>⟲</button>
-      </div>
+      {!still && <div className="map-controls glass" style={{ top: (insets.top + box.h) / 2 }}>
+        <button aria-label="Zoom in" onClick={() => zoomBy(1.5)}><img src={`${import.meta.env.BASE_URL}brand/icons/ui-zoom-in.svg`} alt="" /></button>
+        <button aria-label="Zoom out" onClick={() => zoomBy(1 / 1.5)}><img src={`${import.meta.env.BASE_URL}brand/icons/ui-zoom-out.svg`} alt="" /></button>
+        <button aria-label="Show the whole map" onClick={() => setView(whole())}><img src={`${import.meta.env.BASE_URL}brand/icons/ui-recenter.svg`} alt="" /></button>
+      </div>}
     </div>
+  )
+}
+
+// The world in map units, also for regionRect below.
+const thumbPath = geoPath(geoMercator().fitExtent([[0, 0], [W, H]], corners(WORLD_BBOX)))
+
+// A region's rect in map units, for MapView's rect: [west, south, east, north] in degrees.
+export function regionRect(bbox) {
+  const [[x0, y0], [x1, y1]] = thumbPath.bounds(corners(bbox))
+  return [x0, y0, x1, y1]
+}
+
+// A small, still picture of a round's map for the results: the whole world, the borders only, no names.
+export function MapThumb({ year, month }) {
+  const [data, setData] = useState(null)
+  const [land, setLand] = useState(null)
+  useEffect(() => {
+    let alive = true
+    Promise.all([loadMap(year, month), loadLand()]).then(([d, l]) => alive && (setData(d), setLand(l)))
+    return () => {
+      alive = false
+    }
+  }, [year, month])
+  const shapes = useMemo(() => {
+    if (!data) return []
+    const { features, parents, neighbours } = data
+    const colors = assignColors(features.map((f, i) => ownerOf(features[parents[i] >= 0 ? parents[i] : i].properties)), neighbours)
+    return features.map((f, i) => ({ d: thumbPath(f), fill: atlasInk(parents[i] >= 0 ? shade(colors[i]) : colors[i]) }))
+  }, [data])
+  const landPath = useMemo(() => (land ? thumbPath(land) : ''), [land])
+  return (
+    <svg className="map-thumb" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect x={-W} y={-H} width={3 * W} height={3 * H} className="ocean" />
+      <path d={landPath} className="land" />
+      <g clipPath="url(#thumb-land-clip)">
+        <defs>
+          <clipPath id="thumb-land-clip"><path d={landPath} /></clipPath>
+        </defs>
+        {shapes.map((s, i) => <path key={i} d={s.d} fill={s.fill} stroke={s.fill} className="bleed" />)}
+        {data && <path d={thumbPath(data.borders)} className="borders" />}
+      </g>
+    </svg>
   )
 }

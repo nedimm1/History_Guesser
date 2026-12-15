@@ -121,3 +121,16 @@ export function displayName(name) {
   if (name.length <= 26) return name
   return name.replace(/\s*\([^)]*\)\s*$/, '') || name
 }
+
+// The Night Atlas look: every territory colour toned down like ink on old paper (a little less
+// saturated, a little darker), so the map sits quietly under the dark interface.
+const toned = new Map()
+export function atlasInk(hex) {
+  if (!toned.has(hex)) {
+    const [r, g, b] = rgb(hex)
+    const grey = 0.3 * r + 0.59 * g + 0.11 * b
+    const mix = (c) => Math.round((c * 0.78 + grey * 0.22) * 0.86)
+    toned.set(hex, `#${[r, g, b].map((c) => mix(c).toString(16).padStart(2, '0')).join('')}`)
+  }
+  return toned.get(hex)
+}

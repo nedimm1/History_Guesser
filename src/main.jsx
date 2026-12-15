@@ -4,8 +4,9 @@ import './index.css'
 import App from './App.jsx'
 import MapViewer from './MapViewer.jsx'
 
-// Dev only: ?viewer opens the map viewer (type a year, see its map) instead of the game.
-const viewer = import.meta.env.DEV && new URLSearchParams(location.search).has('viewer')
+// ?explore opens the map explorer (any year's map, no game) instead of the game; ?viewer is its old name.
+const params = new URLSearchParams(location.search)
+const viewer = params.has('explore') || params.has('viewer')
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

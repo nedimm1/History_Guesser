@@ -178,13 +178,22 @@ export function yearToPos(y) {
 const TICKS = [1, 250, 500, 750, 1000, 1250, 1500, 1650, 1800, 1900, 2000]
 
 // The timeline for a period: what its values are (years, or month indexes in the world wars),
-// where each sits on the track (0–1), the ticks, the arrow-key steps and where a guess starts.
+// where each sits on the track (0–1), the ticks, the arrow-key steps, where a guess starts, the
+// eras drawn under it, how a tick in a zoomed-in stretch is labelled (tickLabel) and its unit.
 export function timelineFor(periodKey) {
   const p = PERIODS[periodKey]
   if (periodKey === 'all') {
     return {
       min: MIN_YEAR, max: MAX_YEAR, toPos: yearToPos, fromPos: posToYear, format: formatYear,
-      ticks: TICKS.map((v) => ({ v, label: v })), step: 10, bigStep: 50, start: 1000,
+      ticks: TICKS.map((v) => ({ v, label: v })), step: 1, bigStep: 25, start: 1000, unit: 'year',
+      tickLabel: (v) => `${v}`,
+      eras: [
+        { from: MIN_YEAR, to: 1499, label: 'Ancient & Medieval' },
+        { from: 1500, to: 1799, label: 'Early Modern' },
+        { from: 1800, to: 1899, label: '19th c.' },
+        { from: 1900, to: 1999, label: '20th c.' },
+        { from: 2000, to: MAX_YEAR, label: 'Modern' },
+      ],
     }
   }
   const [lo, hi] = p.months ? monthRange(p) : [p.from, p.to]
@@ -195,22 +204,66 @@ export function timelineFor(periodKey) {
     const ticks = []
     for (let y = yearOf(lo) + 1; monthIndex(y, 1) <= hi; y++) ticks.push({ v: monthIndex(y, 1), label: y })
     const format = (t) => formatDate({ year: yearOf(t), month: monthOf(t) })
-    return { min: lo, max: hi, toPos, fromPos, format, ticks, step: 1, bigStep: 12, start: Math.round((lo + hi) / 2) }
+    const short = (t) => `${MONTH_NAMES[monthOf(t) - 1].slice(0, 3)} ${yearOf(t)}`
+    return {
+      min: lo, max: hi, toPos, fromPos, format, ticks, step: 1, bigStep: 12, unit: 'month',
+      start: Math.round((lo + hi) / 2), tickLabel: short,
+      ends: [short(lo), short(hi)],
+      eras: [{ from: lo, to: hi, label: `${p.label} · ${short(lo)} – ${short(hi)}` }],
+    }
   }
   const len = hi - lo
   const every = len > 1000 ? 250 : len > 200 ? 50 : len > 80 ? 10 : 5
   const ticks = []
   for (let v = Math.ceil(lo / every) * every; v <= hi; v += every) ticks.push({ v, label: v })
   if (lo % every) ticks.unshift({ v: lo, label: lo })
-  const step = len > 200 ? 10 : 1
-  return { min: lo, max: hi, toPos, fromPos, format: formatYear, ticks, step, bigStep: step * 5, start: Math.round((lo + hi) / 2) }
+  return {
+    min: lo, max: hi, toPos, fromPos, format: formatYear, ticks, step: 1, bigStep: len > 200 ? 25 : 5,
+    start: Math.round((lo + hi) / 2), unit: 'year', tickLabel: (v) => `${v}`,
+    eras: [{ from: lo, to: hi, label: p.label }],
+  }
 }
 
-export function rating(total) {
-  const pct = total / (MAX_POINTS * ROUNDS)
-  if (pct > 0.9) return 'Master Chronicler'
-  if (pct > 0.75) return 'Royal Historian'
-  if (pct > 0.55) return 'Learned Scholar'
-  if (pct > 0.35) return 'Curious Traveller'
-  return 'Lost in Time'
+// Ranks, best first: [share of the points a game can score without month bonuses, name].
+const RANKS = [
+  [0.9, 'Keeper of the Ages'],
+  [0.75, 'Royal Historian'],
+  [0.55, 'Learned Scholar'],
+  [0.35, 'Curious Traveller'],
+  [0, 'Lost in Time'],
+]
+// Above them all, for a perfect game: every round worth its full points (the exact year, and in a
+// month bonus round the exact month too).
+const PERFECT_RANK = 'Timeless Sage'
+
+// Every rank, best first, with what it takes: { name, need } (need: the points, or 'perfect').
+export function ranks() {
+  const max = MAX_POINTS * ROUNDS
+  return [{ name: PERFECT_RANK, need: 'perfect' }, ...RANKS.map(([share, name]) => ({ name, need: Math.round(share * max) }))]
+}
+
+// { name, note }: the rank a game's total earns, and what it took (or what the next one takes).
+export function rank(total, perfect = false) {
+  if (perfect) return { name: PERFECT_RANK, note: 'A perfect game: every round exactly right.' }
+  const max = MAX_POINTS * ROUNDS
+  // Rounded, as 0.55 × 25,000 is 13,750.000…2 in floating point.
+  const need = (share) => Math.round(share * max)
+  const pts = (share) => need(share).toLocaleString()
+  const i = RANKS.findIndex(([share]) => total >= need(share))
+  const [share, name] = RANKS[i]
+  if (i === 0) return { name, note: `A perfect game makes you ${PERFECT_RANK}.` }
+  const [nextShare, next] = RANKS[i - 1]
+  return { name, note: `${next} takes ${pts(nextShare)} points.` }
+}
+
+// A short form of a period's dates: "AD 1–1499", "1800–1899", "Jul 1914–Nov 1918".
+export function periodShort(p) {
+  if (!p.months) return `${p.from === MIN_YEAR ? 'AD 1' : p.from}–${p.to}`
+  const [a, b] = monthRange(p).map((t) => `${MONTH_NAMES[monthOf(t) - 1].slice(0, 3)} ${yearOf(t)}`)
+  return `${a}–${b}`
+}
+
+// How far a guess was off, as a number in the period's unit (years; months in the world wars).
+export function missOf(guess, actual, p) {
+  return distance(guess, actual, p)
 }
